@@ -1,4 +1,4 @@
-# [NOME] — Validação e Estruturação do Negócio
+# Comply — Validação e Estruturação do Negócio
 
 Agente de IA para automatizar burocracia recorrente de PMEs brasileiras (obrigações fiscais, alvarás, licenças, prazos do Simples Nacional). Estágio: pré-seed, sem produto.
 
@@ -17,7 +17,7 @@ Agente de IA para automatizar burocracia recorrente de PMEs brasileiras (obriga�
 
 ## 2. Proposta de valor (uma frase)
 
-"A [NOME] garante que sua empresa nunca perca um prazo fiscal, alvará ou licença: um agente de IA que monitora, avisa e resolve a burocracia recorrente por menos que uma hora de contador por mês."
+"A Comply garante que sua empresa nunca perca um prazo fiscal, alvará ou licença: um agente de IA que monitora, avisa e resolve a burocracia recorrente por menos que uma hora de contador por mês."
 
 ## 3. MVP: 3 funcionalidades essenciais
 
@@ -53,6 +53,8 @@ Assinatura mensal por CNPJ, sem fidelidade:
 - **Semana 2:** landing page com preço visível + tráfego pago (R$ 2 mil). *Sucesso:* conversão para lista de espera ≥ 5%.
 - **Semana 3–4:** MVP concierge — operar manualmente (planilha + WhatsApp) o radar de obrigações para 10 empresas pagantes em plano fundador (R$ 49/mês). *Sucesso:* 8/10 pagam, ≥ 3 contadores assinam carta de intenção para o plano B2B2B.
 - **Métrica-mestre:** ao fim de 30 dias, ≥ 10 CNPJs pagando qualquer valor. Sem pagamento não há validação — elogio não conta.
+
+**Execução automatizada:** roteiros em `docs/entrevistas/roteiro.md`; funil completo (leads → convite WhatsApp → entrevista → pagamento/LOI → relatório go/no-go) no CLI `automation/validacao.py` — ver `automation/README.md`.
 
 ## Próximo passo imediato
 
