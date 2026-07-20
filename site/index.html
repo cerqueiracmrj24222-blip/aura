@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Comply — Nunca mais perca um prazo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --paper: #F7F8F6;
+    --paper-2: #EEF1ED;
+    --ink: #14231C;
+    --muted: #5A6B60;
+    --stamp: #1C7A4C;
+    --stamp-soft: rgba(28, 122, 76, 0.1);
+    --alert: #C03B2C;
+    --line: rgba(20, 35, 28, 0.14);
+    --card: #FFFFFF;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0E1613;
+      --paper-2: #16211C;
+      --ink: #E9F0EB;
+      --muted: #8FA396;
+      --stamp: #46B97C;
+      --stamp-soft: rgba(70, 185, 124, 0.12);
+      --alert: #E06A57;
+      --line: rgba(233, 240, 235, 0.14);
+      --card: #131E19;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0E1613;
+    --paper-2: #16211C;
+    --ink: #E9F0EB;
+    --muted: #8FA396;
+    --stamp: #46B97C;
+    --stamp-soft: rgba(70, 185, 124, 0.12);
+    --alert: #E06A57;
+    --line: rgba(233, 240, 235, 0.14);
+    --card: #131E19;
+  }
+  :root[data-theme="light"] {
+    --paper: #F7F8F6;
+    --paper-2: #EEF1ED;
+    --ink: #14231C;
+    --muted: #5A6B60;
+    --stamp: #1C7A4C;
+    --stamp-soft: rgba(28, 122, 76, 0.1);
+    --alert: #C03B2C;
+    --line: rgba(20, 35, 28, 0.14);
+    --card: #FFFFFF;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--stamp);
+    font-weight: 600;
+  }
+  h1, h2 { text-wrap: balance; margin: 0; }
+  a { color: inherit; }
+
+  /* ---------- top bar ---------- */
+  header.bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 0;
+  }
+  .logo {
+    font-weight: 800;
+    font-size: 21px;
+    letter-spacing: -0.03em;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .logo .tick {
+    width: 26px; height: 26px;
+    border: 2.5px solid var(--stamp);
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    color: var(--stamp);
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .bar-note { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  /* ---------- hero ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 56px;
+    align-items: center;
+    padding: 64px 0 88px;
+  }
+  .hero h1 {
+    font-size: clamp(40px, 5.6vw, 62px);
+    line-height: 1.03;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+  }
+  .hero h1 em {
+    font-style: normal;
+    color: var(--stamp);
+  }
+  .hero .sub {
+    margin: 22px 0 0;
+    font-size: 19px;
+    color: var(--muted);
+    max-width: 46ch;
+  }
+  .hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+  .hero-copy .eyebrow { margin-bottom: 18px; }
+
+  .cta-row { display: flex; gap: 14px; margin-top: 34px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    font: 600 16px var(--sans);
+    border-radius: 999px;
+    padding: 14px 26px;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .btn:focus-visible { outline: 3px solid var(--stamp); outline-offset: 3px; }
+  .btn-primary { background: var(--stamp); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover { border-color: var(--stamp); color: var(--stamp); }
+  .cta-fine { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 14px; }
+
+  /* ---------- chat mock ---------- */
+  .phone {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 18px;
+    box-shadow: 0 18px 44px -22px rgba(20, 35, 28, 0.28);
+    position: relative;
+  }
+  .phone-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 14px;
+  }
+  .phone-head .avatar {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: var(--stamp);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 15px;
+  }
+  .phone-head .who { line-height: 1.25; }
+  .phone-head .who strong { font-size: 15px; display: block; }
+  .phone-head .who span { font-family: var(--mono); font-size: 11px; color: var(--stamp); }
+  .chat { display: flex; flex-direction: column; gap: 10px; }
+  .msg {
+    max-width: 88%;
+    border-radius: 14px;
+    padding: 11px 14px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    animation: rise 0.5s both;
+  }
+  .msg.bot { background: var(--paper-2); border-bottom-left-radius: 4px; align-self: flex-start; }
+  .msg.user {
+    background: var(--stamp-soft);
+    color: var(--ink);
+    border-bottom-right-radius: 4px;
+    align-self: flex-end;
+  }
+  .msg:nth-child(1) { animation-delay: 0.2s; }
+  .msg:nth-child(2) { animation-delay: 0.8s; }
+  .msg:nth-child(3) { animation-delay: 1.4s; }
+  .msg .guia {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    display: block;
+    margin-top: 8px;
+    padding: 9px 11px;
+    background: var(--card);
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .msg .guia b { color: var(--ink); }
+  .msg time { font-family: var(--mono); font-size: 10.5px; color: var(--muted); display: block; margin-top: 6px; }
+
+  .stamp {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--stamp);
+    border: 3px solid var(--stamp);
+    border-radius: 8px;
+    padding: 6px 14px;
+    display: inline-block;
+    transform: rotate(-6deg);
+  }
+  .phone .stamp {
+    position: absolute;
+    right: 22px;
+    bottom: 20px;
+    background: var(--card);
+    animation: stampIn 0.4s 2.1s both;
+  }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes stampIn { from { opacity: 0; transform: rotate(-6deg) scale(1.7); } to { opacity: 1; transform: rotate(-6deg) scale(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    .msg, .phone .stamp { animation: none; }
+  }
+
+  /* ---------- sections ---------- */
+  section { padding: 72px 0; border-top: 1px solid var(--line); }
+  .sec-head { margin-bottom: 44px; max-width: 60ch; }
+  .sec-head h2 {
+    font-size: clamp(26px, 3.4vw, 36px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-top: 12px;
+  }
+  .sec-head p { color: var(--muted); margin: 12px 0 0; }
+
+  /* risco */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .stat {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 26px 24px;
+    background: var(--card);
+  }
+  .stat .num {
+    font-family: var(--mono);
+    font-size: clamp(30px, 3.6vw, 42px);
+    font-weight: 700;
+    color: var(--alert);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .stat p { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+
+  /* como funciona */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: step; }
+  .step { border-top: 3px solid var(--stamp); padding-top: 18px; }
+  .step::before {
+    counter-increment: step;
+    content: "passo " counter(step);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--stamp);
+    font-weight: 600;
+  }
+  .step h3 { margin: 10px 0 8px; font-size: 19px; letter-spacing: -0.02em; }
+  .step p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  /* o que monitoramos — guia table */
+  .guia-list {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 28px;
+    max-width: 640px;
+  }
+  .guia-list dl { margin: 0; }
+  .guia-list .row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 14px 0;
+  }
+  .guia-list .row + .row { border-top: 1px dashed var(--line); }
+  .guia-list dt { font-weight: 600; font-size: 16px; white-space: nowrap; }
+  .guia-list .leader { flex: 1; border-bottom: 1px dotted var(--line); transform: translateY(-4px); }
+  .guia-list dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--stamp);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  /* planos */
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: stretch; }
+  .plan {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 30px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .plan.featured { border: 2px solid var(--stamp); position: relative; }
+  .plan.featured::after {
+    content: "mais escolhido";
+    position: absolute;
+    top: -12px; right: 20px;
+    background: var(--stamp);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .plan h3 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+  .plan .for { font-size: 13.5px; color: var(--muted); margin: 4px 0 18px; }
+  .plan .price {
+    font-family: var(--mono);
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .plan .price small { font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+  .plan ul { list-style: none; margin: 20px 0 26px; padding: 0; display: flex; flex-direction: column; gap: 9px; flex: 1; }
+  .plan li { font-size: 15px; color: var(--muted); padding-left: 22px; position: relative; }
+  .plan li::before { content: "✓"; position: absolute; left: 0; color: var(--stamp); font-weight: 700; }
+  .plan .btn { text-align: center; }
+
+  /* garantia */
+  .garantia {
+    display: flex;
+    align-items: center;
+    gap: 44px;
+    background: var(--stamp-soft);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 44px 48px;
+  }
+  .garantia .stamp { font-size: 18px; padding: 12px 20px; flex-shrink: 0; }
+  .garantia h2 { font-size: 25px; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .garantia p { margin: 0; color: var(--muted); max-width: 56ch; }
+
+  /* cta final */
+  .final { text-align: center; padding: 88px 0; }
+  .final h2 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; letter-spacing: -0.035em; }
+  .final p { color: var(--muted); margin: 16px auto 0; max-width: 52ch; }
+  .signup {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 32px;
+    flex-wrap: wrap;
+  }
+  .signup input {
+    font: 16px var(--sans);
+    padding: 14px 20px;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    min-width: 280px;
+  }
+  .signup input:focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; border-color: transparent; }
+  .signup input::placeholder { color: var(--muted); }
+  .toast {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--stamp);
+    margin-top: 16px;
+    min-height: 20px;
+  }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 30px 0 44px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 880px) {
+    .hero { grid-template-columns: 1fr; gap: 44px; padding: 40px 0 64px; }
+    .stats, .steps, .plans { grid-template-columns: 1fr; }
+    .garantia { flex-direction: column; text-align: center; padding: 36px 28px; }
+    section { padding: 56px 0; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="bar">
+    <div class="logo"><span class="tick">✓</span>Comply</div>
+    <div class="bar-note">pré-lançamento · turma fundadora</div>
+  </header>
+
+  <div class="hero">
+    <div class="hero-copy">
+      <span class="eyebrow">Compliance automático para PMEs do Simples</span>
+      <h1>Nunca mais perca <em>um prazo.</em></h1>
+      <p class="sub">A Comply monitora DAS, alvarás, licenças e certidões da sua empresa — e avisa no seu WhatsApp antes de vencer, com a guia pronta para pagar.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#lista">Quero minha vaga</a>
+        <a class="btn btn-ghost" href="#planos">Ver planos</a>
+      </div>
+      <p class="cta-fine">a partir de R$ 79/mês · sem fidelidade · cadastro só com o CNPJ</p>
+    </div>
+
+    <div class="phone" aria-label="Exemplo de conversa com o agente Comply no WhatsApp">
+      <div class="phone-head">
+        <div class="avatar">C</div>
+        <div class="who"><strong>Comply</strong><span>agente da sua empresa · online</span></div>
+      </div>
+      <div class="chat">
+        <div class="msg bot">
+          ⚠️ Seu <strong>DAS de julho</strong> vence em 7 dias. Já deixei a guia pronta:
+          <span class="guia"><b>DAS 07/2026</b> · Simples Nacional<br>R$ 1.243,55 · vence <b>20/08</b> · Pix ou boleto</span>
+          <time>seg 09:00</time>
+        </div>
+        <div class="msg user">Pago! Obrigada 🙌<time>seg 09:12</time></div>
+        <div class="msg bot">Pagamento confirmado ✓ Próximo prazo: <strong>alvará de funcionamento</strong>, em 43 dias. Eu aviso.<time>seg 09:14</time></div>
+      </div>
+      <span class="stamp">Em dia ✓</span>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">O risco de deixar como está</span>
+      <h2>Burocracia atrasada não avisa. Ela multa.</h2>
+    </div>
+    <div class="stats">
+      <div class="stat">
+        <div class="num">0,33%</div>
+        <p>de multa <strong>por dia</strong> de atraso no DAS, até o teto de 20% — mais juros pela Selic.</p>
+      </div>
+      <div class="stat">
+        <div class="num">20%</div>
+        <p>é quanto uma guia esquecida pode crescer. Alvará vencido é pior: risco de <strong>interdição</strong>.</p>
+      </div>
+      <div class="stat">
+        <div class="num">5.570</div>
+        <p>municípios, cada um com regras e prazos próprios de alvará e licença. Ninguém decora isso.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Como funciona</span>
+      <h2>Você cadastra o CNPJ. A Comply faz o resto.</h2>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <h3>Cadastre seu CNPJ</h3>
+        <p>Em 2 minutos, sem instalar nada. A Comply identifica seu regime, seu município e suas licenças.</p>
+      </div>
+      <div class="step">
+        <h3>Receba seu calendário</h3>
+        <p>DAS, DEFIS, alvará, licença sanitária, bombeiros, certidões — todos os prazos da sua empresa num lugar só.</p>
+      </div>
+      <div class="step">
+        <h3>Seja avisado antes</h3>
+        <p>Alerta no WhatsApp 30, 7 e 1 dia antes de cada vencimento — com a guia pronta e link para pagar.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">O que monitoramos</span>
+      <h2>Tudo que vence, num radar só.</h2>
+    </div>
+    <div class="guia-list">
+      <dl>
+        <div class="row"><dt>DAS — Simples Nacional</dt><span class="leader"></span><dd>mensal</dd></div>
+        <div class="row"><dt>DEFIS</dt><span class="leader"></span><dd>anual</dd></div>
+        <div class="row"><dt>Alvará de funcionamento</dt><span class="leader"></span><dd>renovação</dd></div>
+        <div class="row"><dt>Licença sanitária</dt><span class="leader"></span><dd>renovação</dd></div>
+        <div class="row"><dt>Bombeiros — AVCB</dt><span class="leader"></span><dd>periódico</dd></div>
+        <div class="row"><dt>CND e pendências fiscais</dt><span class="leader"></span><dd>contínuo</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="planos">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Planos</span>
+      <h2>Menos que uma hora de contador por mês.</h2>
+      <p>Uma multa evitada paga meses de assinatura. Sem fidelidade, cancele quando quiser.</p>
+    </div>
+    <div class="plans">
+      <div class="plan">
+        <h3>Essencial</h3>
+        <p class="for">para quem quer dormir tranquilo</p>
+        <div class="price">R$ 79<small> /mês por CNPJ</small></div>
+        <ul>
+          <li>Radar completo de obrigações</li>
+          <li>Alertas no WhatsApp (30/7/1 dias)</li>
+          <li>Monitor de CND e pendências</li>
+        </ul>
+        <a class="btn btn-ghost" href="#lista">Entrar na lista</a>
+      </div>
+      <div class="plan featured">
+        <h3>Completo</h3>
+        <p class="for">para quem quer tudo resolvido</p>
+        <div class="price">R$ 149<small> /mês por CNPJ</small></div>
+        <ul>
+          <li>Tudo do Essencial</li>
+          <li>Guia do DAS pronta com link de pagamento</li>
+          <li>Renovação de alvarás e licenças guiada</li>
+          <li>Atendimento prioritário</li>
+        </ul>
+        <a class="btn btn-primary" href="#lista">Entrar na lista</a>
+      </div>
+      <div class="plan">
+        <h3>Contador</h3>
+        <p class="for">para escritórios contábeis</p>
+        <div class="price">R$ 39<small> /CNPJ/mês · mín. 10</small></div>
+        <ul>
+          <li>Painel com todos os seus clientes</li>
+          <li>Alertas em nome do seu escritório</li>
+          <li>Menos cobrança manual, mais retenção</li>
+        </ul>
+        <a class="btn btn-ghost" href="#lista">Falar com a Comply</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="garantia">
+      <span class="stamp">Multa coberta</span>
+      <div>
+        <h2>Se falharmos, a multa é nossa.</h2>
+        <p>Tomou multa por um prazo que a Comply monitorava e não avisou? Nós cobrimos. É a nossa garantia — porque o nosso produto é exatamente não deixar isso acontecer.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="lista" class="final">
+  <div class="wrap">
+    <span class="eyebrow">Turma fundadora · vagas limitadas</span>
+    <h2>Sua empresa, em dia. Sempre.</h2>
+    <p>Estamos abrindo 10 vagas do plano fundador por R$ 49/mês. Deixe seu WhatsApp e a gente te chama.</p>
+    <form class="signup" id="signup">
+      <label for="zap" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Seu WhatsApp com DDD</label>
+      <input id="zap" type="tel" placeholder="Seu WhatsApp com DDD" autocomplete="tel" required>
+      <button class="btn btn-primary" type="submit">Quero minha vaga</button>
+    </form>
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span>Comply © 2026 · compliance automático para PMEs</span>
+    <span>feito no Brasil, para o Simples Nacional</span>
+  </footer>
+</div>
+
+<script>
+  document.getElementById('signup').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var tel = document.getElementById('zap').value.trim();
+    if (tel.replace(/\D/g, '').length < 10) {
+      document.getElementById('toast').textContent = 'Confira o número — precisa do DDD, ex.: 11 99999-0000.';
+      return;
+    }
+    document.getElementById('toast').textContent = '✓ Você está na lista. A gente te chama no WhatsApp.';
+    this.reset();
+  });
+</script>
+
+</html>
