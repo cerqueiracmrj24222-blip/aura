@@ -33,54 +33,65 @@ local function buildLighting()
 	Lighting.FogEnd = 900
 end
 
+-- As peças do mundo podem já existir no arquivo do place (visíveis no
+-- Studio); só criamos as que estiverem faltando.
 local function buildFloor()
-	local floor = Instance.new("Part")
-	floor.Name = "Chao"
-	floor.Anchored = true
-	floor.Size = Vector3.new(2048, 4, 2048)
-	floor.Position = Vector3.new(0, -2, 0)
-	floor.Color = Color3.fromRGB(248, 248, 248)
-	floor.Material = Enum.Material.SmoothPlastic
-	floor.TopSurface = Enum.SurfaceType.Smooth
-	floor.Parent = workspace
+	if workspace:FindFirstChild("Chao") == nil then
+		local floor = Instance.new("Part")
+		floor.Name = "Chao"
+		floor.Anchored = true
+		floor.Size = Vector3.new(2048, 4, 2048)
+		floor.Position = Vector3.new(0, -2, 0)
+		floor.Color = Color3.fromRGB(248, 248, 248)
+		floor.Material = Enum.Material.SmoothPlastic
+		floor.TopSurface = Enum.SurfaceType.Smooth
+		floor.Parent = workspace
+	end
 
-	local spawnLocation = Instance.new("SpawnLocation")
-	spawnLocation.Name = "Spawn"
-	spawnLocation.Anchored = true
-	spawnLocation.Size = Vector3.new(12, 1, 12)
-	spawnLocation.Position = Vector3.new(0, 0.5, 0)
-	spawnLocation.Color = Color3.fromRGB(240, 240, 240)
-	spawnLocation.Material = Enum.Material.SmoothPlastic
-	spawnLocation.Neutral = true
-	spawnLocation.Duration = 0
-	spawnLocation.Parent = workspace
+	if workspace:FindFirstChild("Spawn") == nil then
+		local spawnLocation = Instance.new("SpawnLocation")
+		spawnLocation.Name = "Spawn"
+		spawnLocation.Anchored = true
+		spawnLocation.Size = Vector3.new(12, 1, 12)
+		spawnLocation.Position = Vector3.new(0, 0.5, 0)
+		spawnLocation.Color = Color3.fromRGB(240, 240, 240)
+		spawnLocation.Material = Enum.Material.SmoothPlastic
+		spawnLocation.Neutral = true
+		spawnLocation.Duration = 0
+		spawnLocation.Parent = workspace
+	end
 end
 
 local function buildCanvasPart(canvas: Config.CanvasConfig): Part
 	local studs = Config.CANVAS_SIZE_STUDS
 
 	-- Moldura fina atrás da tela, para destacá-la do céu branco.
-	local frame = Instance.new("Part")
-	frame.Name = `Moldura_{canvas.id}`
-	frame.Anchored = true
-	frame.CanCollide = false
-	frame.Size = Vector3.new(studs + 2, studs + 2, 0.5)
-	frame.CFrame = CFrame.new(canvas.position) * CFrame.new(0, 0, 0.5)
-	frame.Color = Color3.fromRGB(30, 30, 30)
-	frame.Material = Enum.Material.SmoothPlastic
-	frame.Parent = workspace
+	if workspace:FindFirstChild(`Moldura_{canvas.id}`) == nil then
+		local frame = Instance.new("Part")
+		frame.Name = `Moldura_{canvas.id}`
+		frame.Anchored = true
+		frame.CanCollide = false
+		frame.Size = Vector3.new(studs + 2, studs + 2, 0.5)
+		frame.CFrame = CFrame.new(canvas.position) * CFrame.new(0, 0, 0.5)
+		frame.Color = Color3.fromRGB(30, 30, 30)
+		frame.Material = Enum.Material.SmoothPlastic
+		frame.Parent = workspace
+	end
 
-	local part = Instance.new("Part")
-	part.Name = `Tela_{canvas.id}`
-	part.Anchored = true
-	part.CanCollide = false
-	part.Size = Vector3.new(studs, studs, 0.5)
-	part.CFrame = CFrame.new(canvas.position)
-	part.Color = Color3.fromRGB(255, 255, 255)
-	part.Material = Enum.Material.SmoothPlastic
+	local part = workspace:FindFirstChild(`Tela_{canvas.id}`) :: Part?
+	if part == nil then
+		part = Instance.new("Part")
+		part.Name = `Tela_{canvas.id}`
+		part.Anchored = true
+		part.CanCollide = false
+		part.Size = Vector3.new(studs, studs, 0.5)
+		part.CFrame = CFrame.new(canvas.position)
+		part.Color = Color3.fromRGB(255, 255, 255)
+		part.Material = Enum.Material.SmoothPlastic
+		part.Parent = workspace
+	end
 	part:SetAttribute("CanvasId", canvas.id)
 	part:SetAttribute("CanvasSize", canvas.size)
-	part.Parent = workspace
 
 	return part
 end

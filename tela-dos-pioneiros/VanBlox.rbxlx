@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Workspace" referent="RBX1"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="ReplicatedStorage" referent="RBX6"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX5"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX2"><Properties><string name="Name">Config</string><ProtectedString name="Source">--!strict
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Workspace" referent="RBX1"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties><Item class="Part" referent="RBX2"><Properties><string name="Name">Chao</string><bool name="Anchored">true</bool><bool name="CanCollide">true</bool><Vector3 name="size"><X>2048</X><Y>4</Y><Z>2048</Z></Vector3><CoordinateFrame name="CFrame"><X>0</X><Y>-2</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name="Color3uint8">4294506744</Color3uint8><token name="Material">272</token><token name="TopSurface">0</token><token name="BottomSurface">0</token></Properties></Item><Item class="SpawnLocation" referent="RBX3"><Properties><string name="Name">Spawn</string><bool name="Anchored">true</bool><bool name="CanCollide">true</bool><Vector3 name="size"><X>12</X><Y>1</Y><Z>12</Z></Vector3><CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name="Color3uint8">4293980400</Color3uint8><token name="Material">272</token><token name="TopSurface">0</token><token name="BottomSurface">0</token><bool name="Neutral">true</bool><int name="Duration">0</int></Properties></Item><Item class="Part" referent="RBX4"><Properties><string name="Name">Moldura_pioneiros</string><bool name="Anchored">true</bool><bool name="CanCollide">false</bool><Vector3 name="size"><X>102</X><Y>102</Y><Z>0.5</Z></Vector3><CoordinateFrame name="CFrame"><X>0</X><Y>75</Y><Z>-139.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name="Color3uint8">4280163870</Color3uint8><token name="Material">272</token><token name="TopSurface">0</token><token name="BottomSurface">0</token></Properties></Item><Item class="Part" referent="RBX5"><Properties><string name="Name">Tela_pioneiros</string><bool name="Anchored">true</bool><bool name="CanCollide">false</bool><Vector3 name="size"><X>100</X><Y>100</Y><Z>0.5</Z></Vector3><CoordinateFrame name="CFrame"><X>0</X><Y>75</Y><Z>-140</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name="Color3uint8">4294967295</Color3uint8><token name="Material">272</token><token name="TopSurface">0</token><token name="BottomSurface">0</token></Properties></Item></Item><Item class="ReplicatedStorage" referent="RBX10"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX9"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Config</string><ProtectedString name="Source">--!strict
 -- Configuração central do jogo "Tela dos Pioneiros".
 -- Para lançar novas telas no futuro, basta adicionar uma entrada em
 -- Config.CANVASES com enabled = true e publicar uma atualização.
@@ -96,7 +96,7 @@ function Config.paletteColor(index: number): Color3?
 end
 
 return Config
-</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Locale</string><ProtectedString name="Source">--!strict
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Locale</string><ProtectedString name="Source">--!strict
 -- Traduções do jogo. O idioma é escolhido pelo LocaleId do jogador:
 -- "pt-br" (e variantes "pt-*") mostram português; qualquer outro, inglês.
 --
@@ -195,7 +195,7 @@ function Locale.pick(map: { [string]: string }, lang: Lang): string
 end
 
 return Locale
-</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Remotes</string><ProtectedString name="Source">--!strict
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">Remotes</string><ProtectedString name="Source">--!strict
 -- Cria (no servidor) ou espera (no cliente) os RemoteEvents do jogo.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -234,7 +234,7 @@ for _, name in EVENT_NAMES do
 end
 
 return Remotes :: { [string]: RemoteEvent }
-</ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX11"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX10"><Properties><string name="Name">TelaDosPioneiros</string></Properties><Item class="Script" referent="RBX7"><Properties><string name="Name">Main</string><ProtectedString name="Source">--!strict
+</ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX15"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX14"><Properties><string name="Name">TelaDosPioneiros</string></Properties><Item class="Script" referent="RBX11"><Properties><string name="Name">Main</string><ProtectedString name="Source">--!strict
 -- Servidor do "Tela dos Pioneiros": monta o mundo minimalista, carrega as
 -- telas do DataStore, valida pedidos de pintura e transmite os pixels.
 
@@ -269,54 +269,65 @@ local function buildLighting()
 	Lighting.FogEnd = 900
 end
 
+-- As peças do mundo podem já existir no arquivo do place (visíveis no
+-- Studio); só criamos as que estiverem faltando.
 local function buildFloor()
-	local floor = Instance.new("Part")
-	floor.Name = "Chao"
-	floor.Anchored = true
-	floor.Size = Vector3.new(2048, 4, 2048)
-	floor.Position = Vector3.new(0, -2, 0)
-	floor.Color = Color3.fromRGB(248, 248, 248)
-	floor.Material = Enum.Material.SmoothPlastic
-	floor.TopSurface = Enum.SurfaceType.Smooth
-	floor.Parent = workspace
+	if workspace:FindFirstChild("Chao") == nil then
+		local floor = Instance.new("Part")
+		floor.Name = "Chao"
+		floor.Anchored = true
+		floor.Size = Vector3.new(2048, 4, 2048)
+		floor.Position = Vector3.new(0, -2, 0)
+		floor.Color = Color3.fromRGB(248, 248, 248)
+		floor.Material = Enum.Material.SmoothPlastic
+		floor.TopSurface = Enum.SurfaceType.Smooth
+		floor.Parent = workspace
+	end
 
-	local spawnLocation = Instance.new("SpawnLocation")
-	spawnLocation.Name = "Spawn"
-	spawnLocation.Anchored = true
-	spawnLocation.Size = Vector3.new(12, 1, 12)
-	spawnLocation.Position = Vector3.new(0, 0.5, 0)
-	spawnLocation.Color = Color3.fromRGB(240, 240, 240)
-	spawnLocation.Material = Enum.Material.SmoothPlastic
-	spawnLocation.Neutral = true
-	spawnLocation.Duration = 0
-	spawnLocation.Parent = workspace
+	if workspace:FindFirstChild("Spawn") == nil then
+		local spawnLocation = Instance.new("SpawnLocation")
+		spawnLocation.Name = "Spawn"
+		spawnLocation.Anchored = true
+		spawnLocation.Size = Vector3.new(12, 1, 12)
+		spawnLocation.Position = Vector3.new(0, 0.5, 0)
+		spawnLocation.Color = Color3.fromRGB(240, 240, 240)
+		spawnLocation.Material = Enum.Material.SmoothPlastic
+		spawnLocation.Neutral = true
+		spawnLocation.Duration = 0
+		spawnLocation.Parent = workspace
+	end
 end
 
 local function buildCanvasPart(canvas: Config.CanvasConfig): Part
 	local studs = Config.CANVAS_SIZE_STUDS
 
 	-- Moldura fina atrás da tela, para destacá-la do céu branco.
-	local frame = Instance.new("Part")
-	frame.Name = `Moldura_{canvas.id}`
-	frame.Anchored = true
-	frame.CanCollide = false
-	frame.Size = Vector3.new(studs + 2, studs + 2, 0.5)
-	frame.CFrame = CFrame.new(canvas.position) * CFrame.new(0, 0, 0.5)
-	frame.Color = Color3.fromRGB(30, 30, 30)
-	frame.Material = Enum.Material.SmoothPlastic
-	frame.Parent = workspace
+	if workspace:FindFirstChild(`Moldura_{canvas.id}`) == nil then
+		local frame = Instance.new("Part")
+		frame.Name = `Moldura_{canvas.id}`
+		frame.Anchored = true
+		frame.CanCollide = false
+		frame.Size = Vector3.new(studs + 2, studs + 2, 0.5)
+		frame.CFrame = CFrame.new(canvas.position) * CFrame.new(0, 0, 0.5)
+		frame.Color = Color3.fromRGB(30, 30, 30)
+		frame.Material = Enum.Material.SmoothPlastic
+		frame.Parent = workspace
+	end
 
-	local part = Instance.new("Part")
-	part.Name = `Tela_{canvas.id}`
-	part.Anchored = true
-	part.CanCollide = false
-	part.Size = Vector3.new(studs, studs, 0.5)
-	part.CFrame = CFrame.new(canvas.position)
-	part.Color = Color3.fromRGB(255, 255, 255)
-	part.Material = Enum.Material.SmoothPlastic
+	local part = workspace:FindFirstChild(`Tela_{canvas.id}`) :: Part?
+	if part == nil then
+		part = Instance.new("Part")
+		part.Name = `Tela_{canvas.id}`
+		part.Anchored = true
+		part.CanCollide = false
+		part.Size = Vector3.new(studs, studs, 0.5)
+		part.CFrame = CFrame.new(canvas.position)
+		part.Color = Color3.fromRGB(255, 255, 255)
+		part.Material = Enum.Material.SmoothPlastic
+		part.Parent = workspace
+	end
 	part:SetAttribute("CanvasId", canvas.id)
 	part:SetAttribute("CanvasSize", canvas.size)
-	part.Parent = workspace
 
 	return part
 end
@@ -551,7 +562,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 print("[TelaDosPioneiros] Servidor iniciado.")
-</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">PixelStore</string><ProtectedString name="Source">--!strict
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">PixelStore</string><ProtectedString name="Source">--!strict
 -- Guarda o estado de uma tela em memória e persiste no DataStore.
 -- Os pixels são salvos em chunks de 100x100 para caber nos limites de
 -- tamanho de chave do DataStore (uma tela 1000x1000 usa 100 chunks).
@@ -679,7 +690,7 @@ function PixelStore.applyLocal(self: PixelStore, index: number, colorIndex: numb
 end
 
 return PixelStore
-</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">PurchaseHandler</string><ProtectedString name="Source">--!strict
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">PurchaseHandler</string><ProtectedString name="Source">--!strict
 -- Compra de pixels por Robux usando um sistema de créditos:
 --   1. O jogador escolhe um pixel e uma cor e pede para pintar.
 --   2. Sem crédito, o servidor abre o prompt do Developer Product (1 Robux).
@@ -848,7 +859,7 @@ function PurchaseHandler.init(onPlacePending: (userId: number) -&gt; ())
 end
 
 return PurchaseHandler
-</ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX16"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX15"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX14"><Properties><string name="Name">TelaDosPioneirosClient</string></Properties><Item class="LocalScript" referent="RBX12"><Properties><string name="Name">Main</string><ProtectedString name="Source">--!strict
+</ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX20"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX19"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX18"><Properties><string name="Name">TelaDosPioneirosClient</string></Properties><Item class="LocalScript" referent="RBX16"><Properties><string name="Name">Main</string><ProtectedString name="Source">--!strict
 -- Cliente do "Tela dos Pioneiros": menu branco minimalista, transição de
 -- fade para a tela, câmera com zoom/arrastar, paleta de cores e compra.
 
@@ -1551,7 +1562,7 @@ Remotes.CreditsChanged.OnClientEvent:Connect(function(credits: number)
 	state.credits = credits
 	refreshAction()
 end)
-</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">CanvasRenderer</string><ProtectedString name="Source">--!strict
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">CanvasRenderer</string><ProtectedString name="Source">--!strict
 -- Renderiza uma tela de pixels usando EditableImage (1000x1000 = 1 milhão
 -- de pixels em uma única imagem — seria impossível usar Parts para isso).
 -- Cada cliente mantém sua própria EditableImage e a atualiza conforme o

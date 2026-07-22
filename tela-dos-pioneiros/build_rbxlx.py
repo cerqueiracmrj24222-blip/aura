@@ -51,16 +51,60 @@ def folder_item(class_name, name, children):
     )
 
 
+def part_item(class_name, name, size, position, color_rgb, can_collide, extra_props=""):
+    """Gera um Part ancorado, liso, na posição dada (sem rotação)."""
+    r, g, b = color_rgb
+    color_uint = 0xFF000000 + (r << 16) + (g << 8) + b
+    sx, sy, sz = size
+    px, py, pz = position
+    return (
+        f'<Item class="{class_name}" referent="{next_ref()}">'
+        "<Properties>"
+        f'<string name="Name">{escape(name)}</string>'
+        '<bool name="Anchored">true</bool>'
+        f'<bool name="CanCollide">{"true" if can_collide else "false"}</bool>'
+        f'<Vector3 name="size"><X>{sx}</X><Y>{sy}</Y><Z>{sz}</Z></Vector3>'
+        f'<CoordinateFrame name="CFrame">'
+        f"<X>{px}</X><Y>{py}</Y><Z>{pz}</Z>"
+        "<R00>1</R00><R01>0</R01><R02>0</R02>"
+        "<R10>0</R10><R11>1</R11><R12>0</R12>"
+        "<R20>0</R20><R21>0</R21><R22>1</R22>"
+        "</CoordinateFrame>"
+        f'<Color3uint8 name="Color3uint8">{color_uint}</Color3uint8>'
+        '<token name="Material">272</token>'
+        '<token name="TopSurface">0</token>'
+        '<token name="BottomSurface">0</token>'
+        f"{extra_props}"
+        "</Properties>"
+        "</Item>"
+    )
+
+
 items = []
 
-# Workspace (vazio: o servidor constrói o mundo ao iniciar).
+# Workspace já com o mundo minimalista visível no Studio. O script do
+# servidor só cria estas peças se estiverem faltando (e cria sozinho as
+# telas novas que forem habilitadas no Config).
 items.append(
     f'<Item class="Workspace" referent="{next_ref()}">'
     "<Properties>"
     '<string name="Name">Workspace</string>'
     '<bool name="StreamingEnabled">false</bool>'
     "</Properties>"
-    "</Item>"
+    + part_item("Part", "Chao", (2048, 4, 2048), (0, -2, 0), (248, 248, 248), True)
+    + part_item(
+        "SpawnLocation",
+        "Spawn",
+        (12, 1, 12),
+        (0, 0.5, 0),
+        (240, 240, 240),
+        True,
+        '<bool name="Neutral">true</bool><int name="Duration">0</int>',
+    )
+    # Tela dos Pioneiros (mesma posição/tamanho do Config.luau)
+    + part_item("Part", "Moldura_pioneiros", (102, 102, 0.5), (0, 75, -139.5), (30, 30, 30), False)
+    + part_item("Part", "Tela_pioneiros", (100, 100, 0.5), (0, 75, -140), (255, 255, 255), False)
+    + "</Item>"
 )
 
 # ReplicatedStorage/Shared
