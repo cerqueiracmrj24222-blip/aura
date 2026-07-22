@@ -127,7 +127,7 @@ new("TextLabel", {
 	BackgroundTransparency = 1,
 	Size = UDim2.new(1, 0, 0, 52),
 	Font = Enum.Font.GothamMedium,
-	Text = "Telas",
+	Text = Config.GAME_NAME,
 	TextColor3 = COLOR_INK,
 	TextSize = 44,
 }, menuColumn)

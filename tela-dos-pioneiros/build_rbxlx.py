@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Gera o arquivo TelaDosPioneiros.rbxlx a partir dos scripts em src/.
+"""Gera o arquivo VanBlox.rbxlx a partir dos scripts em src/.
 
 Uso:  python3 build_rbxlx.py
-Saída: TelaDosPioneiros.rbxlx (abra direto no Roblox Studio)
+Saída: VanBlox.rbxlx (abra direto no Roblox Studio)
 
 Faz o mesmo papel do `rojo build`, mas sem precisar instalar nada além
 do Python. Se você editar os arquivos .luau, rode de novo para regenerar.
@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src")
-OUT = os.path.join(ROOT, "TelaDosPioneiros.rbxlx")
+OUT = os.path.join(ROOT, "VanBlox.rbxlx")
 
 _referent = 0
 

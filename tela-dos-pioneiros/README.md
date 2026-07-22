@@ -1,10 +1,15 @@
-# Tela dos Pioneiros 🎨
+# Van blox 🎨
 
-Jogo de Roblox ambientado em uma área minimalista toda branca. No menu, você
-clica em um botão e uma transição suave revela a **Tela dos Pioneiros**: um
-quadro gigante com **1.000.000 de pixels** (1000 × 1000). Cada pixel pode ser
-comprado por **1 Robux** e pintado com qualquer cor da paleta. Quem comprou um
-pixel pode repintá-lo de graça quando quiser.
+**Van blox** é um jogo de Roblox ambientado em uma área minimalista toda
+branca. No menu, você clica em um botão e uma transição suave revela a
+**Tela dos Pioneiros**: um quadro gigante com **1.000.000 de pixels**
+(1000 × 1000). Cada pixel pode ser comprado por **1 Robux** e pintado com
+qualquer cor da paleta. Quem comprou um pixel pode repintá-lo de graça
+quando quiser.
+
+O nome do jogo aparece no título do menu e é configurado em
+`Config.GAME_NAME` (`src/shared/Config.luau`). Ao publicar, use **Van blox**
+também como nome da experiência no Roblox.
 
 O jogo já nasce preparado para **várias telas**: a Tela dos Pioneiros é a
 primeira, e as próximas aparecem no menu como "Em breve" até você habilitá-las.
@@ -42,7 +47,7 @@ tela-dos-pioneiros/
 ### 1. Montar o place
 
 **Opção A — arquivo pronto (mais fácil):** o repositório já inclui
-`TelaDosPioneiros.rbxlx` com tudo montado. Baixe o arquivo e abra no Roblox
+`VanBlox.rbxlx` com tudo montado. Baixe o arquivo e abra no Roblox
 Studio (File → Open from File). Se editar os scripts em `src/`, regenere com:
 
 ```bash
@@ -53,7 +58,7 @@ python3 build_rbxlx.py
 
 ```bash
 # instale o Rojo (https://rojo.space) e rode na pasta tela-dos-pioneiros/
-rojo build -o TelaDosPioneiros.rbxlx
+rojo build -o VanBlox.rbxlx
 ```
 
 Abra o `.rbxlx` gerado no Roblox Studio.

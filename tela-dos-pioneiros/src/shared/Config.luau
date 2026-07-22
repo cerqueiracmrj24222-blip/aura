@@ -5,6 +5,9 @@
 
 local Config = {}
 
+-- Nome do jogo, mostrado no título do menu.
+Config.GAME_NAME = "Van blox"
+
 -- ID do Developer Product de 1 Robux que representa a compra de 1 pixel.
 -- Crie o produto no Creator Hub (Monetização > Produtos do desenvolvedor)
 -- e cole o ID aqui. Enquanto for 0, a compra mostra um aviso de configuração.
