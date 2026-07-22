@@ -74,6 +74,7 @@ items.append(
                 "Shared",
                 [
                     script_item("ModuleScript", "Config", read_source("shared", "Config.luau")),
+                    script_item("ModuleScript", "Locale", read_source("shared", "Locale.luau")),
                     script_item("ModuleScript", "Remotes", read_source("shared", "Remotes.luau")),
                 ],
             )

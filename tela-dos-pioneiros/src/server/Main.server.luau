@@ -188,15 +188,13 @@ local function placePendingAfterPurchase(userId: number)
 	local existing = store:get(pending.index)
 	if existing then
 		-- Alguém comprou esse pixel primeiro: o crédito fica guardado.
-		Remotes.PaintResult:FireClient(player, false,
-			"Esse pixel acabou de ser comprado por outra pessoa. Seu crédito foi guardado — escolha outro pixel!")
+		Remotes.PaintResult:FireClient(player, false, "msg_pixel_sniped")
 		return
 	end
 	if placeWithCredit(player, pending.canvasId, pending.index, pending.colorIndex) then
-		Remotes.PaintResult:FireClient(player, true, "Pixel comprado! Você é um pioneiro. ✦")
+		Remotes.PaintResult:FireClient(player, true, "msg_bought")
 	else
-		Remotes.PaintResult:FireClient(player, false,
-			"Não foi possível gravar o pixel agora. Seu crédito está guardado, tente de novo.")
+		Remotes.PaintResult:FireClient(player, false, "msg_commit_failed_credit")
 	end
 end
 
@@ -208,7 +206,7 @@ local function onRequestPaint(player: Player, canvasId: unknown, x: unknown, y: 
 	local canvas = Config.getCanvas(canvasId)
 	local store = stores[canvasId]
 	if not canvas or not store or not store.loaded then
-		Remotes.PaintResult:FireClient(player, false, "A tela ainda está carregando, aguarde um instante.")
+		Remotes.PaintResult:FireClient(player, false, "msg_loading")
 		return
 	end
 	x, y, colorIndex = math.floor(x), math.floor(y), math.floor(colorIndex)
@@ -232,31 +230,30 @@ local function onRequestPaint(player: Player, canvasId: unknown, x: unknown, y: 
 		-- Repintar o próprio pixel é grátis.
 		if store:commit(index, colorIndex, player.UserId) then
 			broadcastPixel(canvasId, index, colorIndex, player.UserId)
-			Remotes.PaintResult:FireClient(player, true, "Pixel repintado.")
+			Remotes.PaintResult:FireClient(player, true, "msg_repainted")
 		else
-			Remotes.PaintResult:FireClient(player, false, "Não foi possível repintar agora, tente de novo.")
+			Remotes.PaintResult:FireClient(player, false, "msg_repaint_failed")
 		end
 		return
 	end
 
 	if existing then
-		Remotes.PaintResult:FireClient(player, false, "Esse pixel já tem dono. Escolha um pixel livre!")
+		Remotes.PaintResult:FireClient(player, false, "msg_pixel_owned")
 		return
 	end
 
 	-- Pixel livre: usa um crédito ou abre a compra de 1 Robux.
 	if PurchaseHandler.getCredits(player.UserId) > 0 then
 		if placeWithCredit(player, canvasId, index, colorIndex) then
-			Remotes.PaintResult:FireClient(player, true, "Pixel comprado! Você é um pioneiro. ✦")
+			Remotes.PaintResult:FireClient(player, true, "msg_bought")
 		else
-			Remotes.PaintResult:FireClient(player, false, "Não foi possível gravar o pixel agora, tente de novo.")
+			Remotes.PaintResult:FireClient(player, false, "msg_commit_failed")
 		end
 		return
 	end
 
 	if Config.PIXEL_PRODUCT_ID == 0 then
-		Remotes.PaintResult:FireClient(player, false,
-			"O produto de 1 Robux ainda não foi configurado (Config.PIXEL_PRODUCT_ID).")
+		Remotes.PaintResult:FireClient(player, false, "msg_product_not_configured")
 		return
 	end
 

@@ -9,10 +9,21 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local CanvasRenderer = require(script.Parent:WaitForChild("CanvasRenderer"))
 
+local LocalizationService = game:GetService("LocalizationService")
+
 local localPlayer = Players.LocalPlayer
+
+-- Idioma do jogador: português para "pt-*", inglês para o resto.
+local localeId = localPlayer.LocaleId
+if localeId == "" then
+	localeId = LocalizationService.RobloxLocaleId
+end
+local LANG = Locale.languageFor(localeId)
+local T = Locale.translator(LANG)
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 local camera = workspace.CurrentCamera
 
@@ -117,7 +128,7 @@ new("TextLabel", {
 	BackgroundTransparency = 1,
 	Size = UDim2.new(1, 0, 0, 18),
 	Font = Enum.Font.Gotham,
-	Text = "UM PIXEL POR VEZ",
+	Text = T("menu_tagline"),
 	TextColor3 = COLOR_GRAY,
 	TextSize = 13,
 }, menuColumn)
@@ -162,7 +173,7 @@ local function buildCard(canvas: Config.CanvasConfig, order: number)
 		Position = UDim2.new(0, 24, 0, 34),
 		Size = UDim2.new(1, -48, 0, 56),
 		Font = Enum.Font.GothamMedium,
-		Text = canvas.name,
+		Text = Locale.pick(canvas.name, LANG),
 		TextColor3 = if canvas.enabled then COLOR_INK else COLOR_GRAY,
 		TextSize = 24,
 		TextWrapped = true,
@@ -174,7 +185,7 @@ local function buildCard(canvas: Config.CanvasConfig, order: number)
 		Position = UDim2.new(0, 24, 0, 100),
 		Size = UDim2.new(1, -48, 0, 64),
 		Font = Enum.Font.Gotham,
-		Text = canvas.description,
+		Text = Locale.pick(canvas.description, LANG),
 		TextColor3 = COLOR_GRAY,
 		TextSize = 14,
 		TextWrapped = true,
@@ -188,7 +199,7 @@ local function buildCard(canvas: Config.CanvasConfig, order: number)
 		Size = UDim2.new(1, -48, 0, 20),
 		Font = Enum.Font.Gotham,
 		Text = if canvas.enabled
-			then `{formatThousands(canvas.size * canvas.size)} pixels  ·  1 Robux cada`
+			then T("card_stats", formatThousands(canvas.size * canvas.size))
 			else "· · ·",
 		TextColor3 = COLOR_GRAY,
 		TextSize = 13,
@@ -202,7 +213,7 @@ local function buildCard(canvas: Config.CanvasConfig, order: number)
 		BackgroundColor3 = if canvas.enabled then COLOR_INK else Color3.fromRGB(238, 238, 238),
 		AutoButtonColor = canvas.enabled,
 		Font = Enum.Font.GothamMedium,
-		Text = if canvas.enabled then "Entrar" else "Em breve",
+		Text = if canvas.enabled then T("enter") else T("coming_soon"),
 		TextColor3 = if canvas.enabled then Color3.new(1, 1, 1) else COLOR_GRAY,
 		TextSize = 16,
 	}, card)
@@ -242,7 +253,7 @@ local backButton: TextButton = new("TextButton", {
 	Size = UDim2.fromOffset(110, 40),
 	BackgroundColor3 = Color3.new(1, 1, 1),
 	Font = Enum.Font.GothamMedium,
-	Text = "←  Voltar",
+	Text = T("back"),
 	TextColor3 = COLOR_INK,
 	TextSize = 15,
 }, hudGui)
@@ -327,7 +338,7 @@ local infoLabel: TextLabel = new("TextLabel", {
 	Size = UDim2.fromOffset(192, 34),
 	BackgroundTransparency = 1,
 	Font = Enum.Font.Gotham,
-	Text = "Clique em um pixel",
+	Text = T("click_pixel_info"),
 	TextColor3 = COLOR_GRAY,
 	TextSize = 13,
 	TextWrapped = true,
@@ -384,40 +395,41 @@ local function refreshTitle()
 		return
 	end
 	local total = canvas.size * canvas.size
-	local suffix = if state.loadingSnapshot then "carregando pixels..." else
-		`{formatThousands(state.soldCount)} de {formatThousands(total)} pixels vendidos`
-	titleLabel.Text = `{canvas.name}   ·   {suffix}`
+	local suffix = if state.loadingSnapshot
+		then T("loading_pixels")
+		else T("sold_counter", formatThousands(state.soldCount), formatThousands(total))
+	titleLabel.Text = `{Locale.pick(canvas.name, LANG)}   ·   {suffix}`
 end
 
 local function refreshAction()
 	local canvas = state.canvas
 	local selection = state.selection
-	creditsLabel.Text = if state.credits > 0 then `Créditos guardados: {state.credits}` else ""
+	creditsLabel.Text = if state.credits > 0 then T("credits_stored", state.credits) else ""
 	if not canvas or not selection then
-		infoLabel.Text = "Clique em um pixel da tela para selecionar"
-		actionButton.Text = "Selecione um pixel"
+		infoLabel.Text = T("click_pixel_info")
+		actionButton.Text = T("select_pixel")
 		actionButton.BackgroundColor3 = Color3.fromRGB(238, 238, 238)
 		actionButton.TextColor3 = COLOR_GRAY
 		actionButton.Active = false
 		return
 	end
 	local index = selection.y * canvas.size + selection.x
-	infoLabel.Text = `Pixel ({selection.x}, {selection.y})`
+	infoLabel.Text = T("pixel_at", selection.x, selection.y)
 	actionButton.Active = true
 	actionButton.BackgroundColor3 = COLOR_INK
 	actionButton.TextColor3 = Color3.new(1, 1, 1)
 	if state.mine[index] then
-		actionButton.Text = "Repintar (grátis)"
+		actionButton.Text = T("repaint_free")
 	elseif state.painted[index] then
-		infoLabel.Text ..= "  ·  já tem dono"
-		actionButton.Text = "Pixel ocupado"
+		infoLabel.Text ..= T("has_owner_suffix")
+		actionButton.Text = T("pixel_taken_button")
 		actionButton.BackgroundColor3 = Color3.fromRGB(238, 238, 238)
 		actionButton.TextColor3 = COLOR_GRAY
 		actionButton.Active = false
 	elseif state.credits > 0 then
-		actionButton.Text = "Usar crédito"
+		actionButton.Text = T("use_credit")
 	else
-		actionButton.Text = "Comprar  ·  1 Robux"
+		actionButton.Text = T("buy_one_robux")
 	end
 end
 
@@ -680,8 +692,8 @@ Remotes.PixelPainted.OnClientEvent:Connect(function(canvasId: string, index: num
 	end
 end)
 
-Remotes.PaintResult.OnClientEvent:Connect(function(_ok: boolean, message: string)
-	showToast(message)
+Remotes.PaintResult.OnClientEvent:Connect(function(_ok: boolean, messageKey: string)
+	showToast(T(messageKey))
 	refreshAction()
 end)
 

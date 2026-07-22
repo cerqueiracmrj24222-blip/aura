@@ -32,6 +32,7 @@ tela-dos-pioneiros/
 └── src/
     ├── shared/
     │   ├── Config.luau       # telas, paleta, ID do produto ← EDITE AQUI
+    │   ├── Locale.luau       # traduções (português / inglês)
     │   └── Remotes.luau      # RemoteEvents
     ├── server/
     │   ├── Main.server.luau  # mundo, validação, snapshot, broadcast
@@ -96,6 +97,22 @@ MessagingService no Studio).
 - Clique em **Entrar** → transição de fade revela a tela.
 - Use o scroll para dar zoom, clique em um pixel, escolha uma cor e compre.
 - Compras de Robux no Studio usam o sandbox (não cobram de verdade).
+
+## Idiomas (português e inglês)
+
+O jogo detecta o idioma do jogador pelo `LocaleId` do Roblox: quem joga em
+português (`pt-*`) vê tudo em português; todos os outros veem em inglês.
+Isso vale para o menu, o HUD, as mensagens de compra e os **nomes e
+descrições das telas** — a Tela dos Pioneiros aparece como *Pioneers'
+Canvas* em inglês.
+
+- Os textos da interface ficam em `src/shared/Locale.luau` (tabela `STRINGS`,
+  com uma versão `pt` e uma `en` para cada texto).
+- Os nomes das telas ficam em `Config.CANVASES`, no formato
+  `name = { pt = "...", en = "..." }`.
+- Para adicionar outro idioma (ex.: espanhol), acrescente o código dele nas
+  entradas (`es = "..."`) e trate-o em `Locale.languageFor`.
+- O nome do jogo (**Van blox**) é o mesmo em todos os idiomas.
 
 ## Como lançar novas telas no futuro
 

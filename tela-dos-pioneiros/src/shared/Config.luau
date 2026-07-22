@@ -22,39 +22,44 @@ Config.CHUNK_SIZE = 100
 -- Quantos pixels são enviados por pacote ao carregar a tela no cliente.
 Config.SNAPSHOT_BATCH = 20000
 
+-- name e description têm uma versão por idioma (pt e en); o cliente escolhe
+-- a certa com o módulo Locale, conforme o idioma do jogador.
 export type CanvasConfig = {
 	id: string,
-	name: string,
+	name: { [string]: string },
 	size: number, -- lado em pixels (1000 -> 1.000.000 de pixels)
 	enabled: boolean,
 	position: Vector3,
-	description: string,
+	description: { [string]: string },
 }
 
 Config.CANVASES = {
 	{
 		id = "pioneiros",
-		name = "Tela dos Pioneiros",
+		name = { pt = "Tela dos Pioneiros", en = "Pioneers' Canvas" },
 		size = 1000,
 		enabled = true,
 		position = Vector3.new(0, 75, -140),
-		description = "A primeira tela. Um milhão de pixels para os pioneiros.",
+		description = {
+			pt = "A primeira tela. Um milhão de pixels para os pioneiros.",
+			en = "The first canvas. One million pixels for the pioneers.",
+		},
 	},
 	{
 		id = "tela2",
-		name = "Tela II",
+		name = { pt = "Tela II", en = "Canvas II" },
 		size = 1000,
 		enabled = false,
 		position = Vector3.new(170, 75, -140),
-		description = "Em breve",
+		description = { pt = "Em breve", en = "Coming soon" },
 	},
 	{
 		id = "tela3",
-		name = "Tela III",
+		name = { pt = "Tela III", en = "Canvas III" },
 		size = 1000,
 		enabled = false,
 		position = Vector3.new(-170, 75, -140),
-		description = "Em breve",
+		description = { pt = "Em breve", en = "Coming soon" },
 	},
 } :: { CanvasConfig }
 
