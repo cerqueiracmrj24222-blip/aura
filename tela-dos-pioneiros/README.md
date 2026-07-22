@@ -41,7 +41,15 @@ tela-dos-pioneiros/
 
 ### 1. Montar o place
 
-**Opção A — Rojo (recomendado):**
+**Opção A — arquivo pronto (mais fácil):** o repositório já inclui
+`TelaDosPioneiros.rbxlx` com tudo montado. Baixe o arquivo e abra no Roblox
+Studio (File → Open from File). Se editar os scripts em `src/`, regenere com:
+
+```bash
+python3 build_rbxlx.py
+```
+
+**Opção B — Rojo:**
 
 ```bash
 # instale o Rojo (https://rojo.space) e rode na pasta tela-dos-pioneiros/
@@ -50,7 +58,7 @@ rojo build -o TelaDosPioneiros.rbxlx
 
 Abra o `.rbxlx` gerado no Roblox Studio.
 
-**Opção B — manual no Studio:** crie as pastas/scripts espelhando a estrutura
+**Opção C — manual no Studio:** crie as pastas/scripts espelhando a estrutura
 acima e cole o conteúdo dos arquivos:
 
 - `ReplicatedStorage/Shared` (Folder) → `Config` e `Remotes` como **ModuleScript**

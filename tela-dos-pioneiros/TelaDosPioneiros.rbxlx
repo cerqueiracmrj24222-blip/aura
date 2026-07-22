@@ -1,0 +1,1590 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Workspace" referent="RBX1"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="ReplicatedStorage" referent="RBX5"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX4"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX2"><Properties><string name="Name">Config</string><ProtectedString name="Source">--!strict
+-- Configuração central do jogo "Tela dos Pioneiros".
+-- Para lançar novas telas no futuro, basta adicionar uma entrada em
+-- Config.CANVASES com enabled = true e publicar uma atualização.
+
+local Config = {}
+
+-- ID do Developer Product de 1 Robux que representa a compra de 1 pixel.
+-- Crie o produto no Creator Hub (Monetização &gt; Produtos do desenvolvedor)
+-- e cole o ID aqui. Enquanto for 0, a compra mostra um aviso de configuração.
+Config.PIXEL_PRODUCT_ID = 0
+
+-- Tamanho físico da tela no mundo, em studs (a tela é sempre quadrada).
+Config.CANVAS_SIZE_STUDS = 100
+
+-- Tamanho do chunk de persistência (chunks de 100x100 pixels no DataStore).
+Config.CHUNK_SIZE = 100
+
+-- Quantos pixels são enviados por pacote ao carregar a tela no cliente.
+Config.SNAPSHOT_BATCH = 20000
+
+export type CanvasConfig = {
+	id: string,
+	name: string,
+	size: number, -- lado em pixels (1000 -&gt; 1.000.000 de pixels)
+	enabled: boolean,
+	position: Vector3,
+	description: string,
+}
+
+Config.CANVASES = {
+	{
+		id = "pioneiros",
+		name = "Tela dos Pioneiros",
+		size = 1000,
+		enabled = true,
+		position = Vector3.new(0, 75, -140),
+		description = "A primeira tela. Um milhão de pixels para os pioneiros.",
+	},
+	{
+		id = "tela2",
+		name = "Tela II",
+		size = 1000,
+		enabled = false,
+		position = Vector3.new(170, 75, -140),
+		description = "Em breve",
+	},
+	{
+		id = "tela3",
+		name = "Tela III",
+		size = 1000,
+		enabled = false,
+		position = Vector3.new(-170, 75, -140),
+		description = "Em breve",
+	},
+} :: { CanvasConfig }
+
+-- Paleta de cores disponível para pintar pixels.
+-- O índice na lista é o que fica salvo no DataStore, então NUNCA remova ou
+-- reordene cores já publicadas — apenas adicione novas no final.
+Config.PALETTE = {
+	"#FFFFFF", "#C4C4C4", "#888888", "#4E4E4E", "#000000",
+	"#FF4500", "#FFA800", "#FFD635", "#FFF8B8",
+	"#00A368", "#00CC78", "#7EED56",
+	"#00756F", "#009EAA",
+	"#2450A4", "#3690EA", "#51E9F4",
+	"#493AC1", "#6A5CFF",
+	"#811E9F", "#B44AC0", "#E4ABFF",
+	"#DE107F", "#FF3881", "#FF99AA",
+	"#6D482F", "#9C6926", "#FFB470",
+}
+
+function Config.getCanvas(canvasId: string): CanvasConfig?
+	for _, canvas in Config.CANVASES do
+		if canvas.id == canvasId then
+			return canvas
+		end
+	end
+	return nil
+end
+
+function Config.paletteColor(index: number): Color3?
+	local hex = Config.PALETTE[index]
+	if hex then
+		return Color3.fromHex(hex)
+	end
+	return nil
+end
+
+return Config
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Remotes</string><ProtectedString name="Source">--!strict
+-- Cria (no servidor) ou espera (no cliente) os RemoteEvents do jogo.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local FOLDER_NAME = "TelaRemotes"
+
+local EVENT_NAMES = {
+	"RequestSnapshot", -- cliente -&gt; servidor: (canvasId)
+	"SnapshotChunk", -- servidor -&gt; cliente: (canvasId, buffer)
+	"SnapshotDone", -- servidor -&gt; cliente: (canvasId, myPixels, credits, soldCount)
+	"RequestPaint", -- cliente -&gt; servidor: (canvasId, x, y, colorIndex)
+	"PixelPainted", -- servidor -&gt; todos: (canvasId, index, colorIndex, ownerUserId)
+	"PaintResult", -- servidor -&gt; cliente: (ok, message)
+	"CreditsChanged", -- servidor -&gt; cliente: (credits)
+}
+
+local Remotes = {}
+
+local folder: Folder
+if RunService:IsServer() then
+	folder = Instance.new("Folder")
+	folder.Name = FOLDER_NAME
+	for _, name in EVENT_NAMES do
+		local event = Instance.new("RemoteEvent")
+		event.Name = name
+		event.Parent = folder
+	end
+	folder.Parent = ReplicatedStorage
+else
+	folder = ReplicatedStorage:WaitForChild(FOLDER_NAME) :: Folder
+end
+
+for _, name in EVENT_NAMES do
+	Remotes[name] = folder:WaitForChild(name) :: RemoteEvent
+end
+
+return Remotes :: { [string]: RemoteEvent }
+</ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX10"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX9"><Properties><string name="Name">TelaDosPioneiros</string></Properties><Item class="Script" referent="RBX6"><Properties><string name="Name">Main</string><ProtectedString name="Source">--!strict
+-- Servidor do "Tela dos Pioneiros": monta o mundo minimalista, carrega as
+-- telas do DataStore, valida pedidos de pintura e transmite os pixels.
+
+local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local MessagingService = game:GetService("MessagingService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local PixelStore = require(script.Parent.PixelStore)
+local PurchaseHandler = require(script.Parent.PurchaseHandler)
+
+local MESSAGING_TOPIC = "TDP_PixelPainted"
+local PAINT_COOLDOWN_SECONDS = 0.4
+
+local stores: { [string]: PixelStore.PixelStore } = {}
+local lastPaintAt: { [number]: number } = {}
+
+----------------------------------------------------------------------
+-- Mundo minimalista
+----------------------------------------------------------------------
+
+local function buildLighting()
+	Lighting.Ambient = Color3.fromRGB(200, 200, 200)
+	Lighting.OutdoorAmbient = Color3.fromRGB(215, 215, 215)
+	Lighting.Brightness = 2
+	Lighting.ClockTime = 14
+	Lighting.FogColor = Color3.fromRGB(245, 245, 245)
+	Lighting.FogStart = 300
+	Lighting.FogEnd = 900
+end
+
+local function buildFloor()
+	local floor = Instance.new("Part")
+	floor.Name = "Chao"
+	floor.Anchored = true
+	floor.Size = Vector3.new(2048, 4, 2048)
+	floor.Position = Vector3.new(0, -2, 0)
+	floor.Color = Color3.fromRGB(248, 248, 248)
+	floor.Material = Enum.Material.SmoothPlastic
+	floor.TopSurface = Enum.SurfaceType.Smooth
+	floor.Parent = workspace
+
+	local spawnLocation = Instance.new("SpawnLocation")
+	spawnLocation.Name = "Spawn"
+	spawnLocation.Anchored = true
+	spawnLocation.Size = Vector3.new(12, 1, 12)
+	spawnLocation.Position = Vector3.new(0, 0.5, 0)
+	spawnLocation.Color = Color3.fromRGB(240, 240, 240)
+	spawnLocation.Material = Enum.Material.SmoothPlastic
+	spawnLocation.Neutral = true
+	spawnLocation.Duration = 0
+	spawnLocation.Parent = workspace
+end
+
+local function buildCanvasPart(canvas: Config.CanvasConfig): Part
+	local studs = Config.CANVAS_SIZE_STUDS
+
+	-- Moldura fina atrás da tela, para destacá-la do céu branco.
+	local frame = Instance.new("Part")
+	frame.Name = `Moldura_{canvas.id}`
+	frame.Anchored = true
+	frame.CanCollide = false
+	frame.Size = Vector3.new(studs + 2, studs + 2, 0.5)
+	frame.CFrame = CFrame.new(canvas.position) * CFrame.new(0, 0, 0.5)
+	frame.Color = Color3.fromRGB(30, 30, 30)
+	frame.Material = Enum.Material.SmoothPlastic
+	frame.Parent = workspace
+
+	local part = Instance.new("Part")
+	part.Name = `Tela_{canvas.id}`
+	part.Anchored = true
+	part.CanCollide = false
+	part.Size = Vector3.new(studs, studs, 0.5)
+	part.CFrame = CFrame.new(canvas.position)
+	part.Color = Color3.fromRGB(255, 255, 255)
+	part.Material = Enum.Material.SmoothPlastic
+	part:SetAttribute("CanvasId", canvas.id)
+	part:SetAttribute("CanvasSize", canvas.size)
+	part.Parent = workspace
+
+	return part
+end
+
+----------------------------------------------------------------------
+-- Snapshot: envia o estado atual da tela para um cliente em pacotes
+----------------------------------------------------------------------
+
+local BYTES_PER_PIXEL = 5 -- u32 índice + u8 cor
+
+local function streamSnapshot(player: Player, canvasId: string)
+	local store = stores[canvasId]
+	if not store then
+		return
+	end
+	while not store.loaded do
+		task.wait(0.25)
+	end
+
+	local batch = buffer.create(Config.SNAPSHOT_BATCH * BYTES_PER_PIXEL)
+	local count = 0
+	local myPixels: { number } = {}
+
+	local function flush()
+		if count == 0 then
+			return
+		end
+		local trimmed = buffer.create(count * BYTES_PER_PIXEL)
+		buffer.copy(trimmed, 0, batch, 0, count * BYTES_PER_PIXEL)
+		Remotes.SnapshotChunk:FireClient(player, canvasId, trimmed)
+		count = 0
+	end
+
+	for index, pixel in store.pixels do
+		local offset = count * BYTES_PER_PIXEL
+		buffer.writeu32(batch, offset, index)
+		buffer.writeu8(batch, offset + 4, pixel.c)
+		count += 1
+		if pixel.o == player.UserId then
+			table.insert(myPixels, index)
+		end
+		if count &gt;= Config.SNAPSHOT_BATCH then
+			flush()
+			task.wait()
+		end
+	end
+	flush()
+
+	Remotes.SnapshotDone:FireClient(
+		player,
+		canvasId,
+		myPixels,
+		PurchaseHandler.getCredits(player.UserId),
+		store.soldCount
+	)
+end
+
+----------------------------------------------------------------------
+-- Pintura
+----------------------------------------------------------------------
+
+local function broadcastPixel(canvasId: string, index: number, colorIndex: number, ownerUserId: number)
+	Remotes.PixelPainted:FireAllClients(canvasId, index, colorIndex, ownerUserId)
+	pcall(function()
+		MessagingService:PublishAsync(MESSAGING_TOPIC, HttpService:JSONEncode({
+			s = game.JobId,
+			c = canvasId,
+			i = index,
+			k = colorIndex,
+			o = ownerUserId,
+		}))
+	end)
+end
+
+-- Consome 1 crédito e grava o pixel. Pressupõe que o pixel está livre.
+local function placeWithCredit(player: Player, canvasId: string, index: number, colorIndex: number): boolean
+	local store = stores[canvasId]
+	if not store or not PurchaseHandler.consumeCredit(player.UserId) then
+		return false
+	end
+	if store:commit(index, colorIndex, player.UserId) then
+		broadcastPixel(canvasId, index, colorIndex, player.UserId)
+		PurchaseHandler.notifyCredits(player.UserId)
+		return true
+	end
+	-- A gravação falhou: devolve o crédito para o jogador não perder Robux.
+	PurchaseHandler.refundCredit(player.UserId)
+	PurchaseHandler.notifyCredits(player.UserId)
+	return false
+end
+
+-- Chamado pelo PurchaseHandler logo após uma compra ser confirmada.
+local function placePendingAfterPurchase(userId: number)
+	local player = Players:GetPlayerByUserId(userId)
+	local pending = PurchaseHandler.getPending(userId)
+	if not player or not pending then
+		return
+	end
+	PurchaseHandler.setPending(userId, nil)
+
+	local store = stores[pending.canvasId]
+	if not store then
+		return
+	end
+	local existing = store:get(pending.index)
+	if existing then
+		-- Alguém comprou esse pixel primeiro: o crédito fica guardado.
+		Remotes.PaintResult:FireClient(player, false,
+			"Esse pixel acabou de ser comprado por outra pessoa. Seu crédito foi guardado — escolha outro pixel!")
+		return
+	end
+	if placeWithCredit(player, pending.canvasId, pending.index, pending.colorIndex) then
+		Remotes.PaintResult:FireClient(player, true, "Pixel comprado! Você é um pioneiro. ✦")
+	else
+		Remotes.PaintResult:FireClient(player, false,
+			"Não foi possível gravar o pixel agora. Seu crédito está guardado, tente de novo.")
+	end
+end
+
+local function onRequestPaint(player: Player, canvasId: unknown, x: unknown, y: unknown, colorIndex: unknown)
+	-- Validação dos argumentos vindos do cliente.
+	if typeof(canvasId) ~= "string" or typeof(x) ~= "number" or typeof(y) ~= "number" or typeof(colorIndex) ~= "number" then
+		return
+	end
+	local canvas = Config.getCanvas(canvasId)
+	local store = stores[canvasId]
+	if not canvas or not store or not store.loaded then
+		Remotes.PaintResult:FireClient(player, false, "A tela ainda está carregando, aguarde um instante.")
+		return
+	end
+	x, y, colorIndex = math.floor(x), math.floor(y), math.floor(colorIndex)
+	if x &lt; 0 or x &gt;= canvas.size or y &lt; 0 or y &gt;= canvas.size then
+		return
+	end
+	if not Config.PALETTE[colorIndex] then
+		return
+	end
+
+	local now = os.clock()
+	if now - (lastPaintAt[player.UserId] or 0) &lt; PAINT_COOLDOWN_SECONDS then
+		return
+	end
+	lastPaintAt[player.UserId] = now
+
+	local index = y * canvas.size + x
+	local existing = store:get(index)
+
+	if existing and existing.o == player.UserId then
+		-- Repintar o próprio pixel é grátis.
+		if store:commit(index, colorIndex, player.UserId) then
+			broadcastPixel(canvasId, index, colorIndex, player.UserId)
+			Remotes.PaintResult:FireClient(player, true, "Pixel repintado.")
+		else
+			Remotes.PaintResult:FireClient(player, false, "Não foi possível repintar agora, tente de novo.")
+		end
+		return
+	end
+
+	if existing then
+		Remotes.PaintResult:FireClient(player, false, "Esse pixel já tem dono. Escolha um pixel livre!")
+		return
+	end
+
+	-- Pixel livre: usa um crédito ou abre a compra de 1 Robux.
+	if PurchaseHandler.getCredits(player.UserId) &gt; 0 then
+		if placeWithCredit(player, canvasId, index, colorIndex) then
+			Remotes.PaintResult:FireClient(player, true, "Pixel comprado! Você é um pioneiro. ✦")
+		else
+			Remotes.PaintResult:FireClient(player, false, "Não foi possível gravar o pixel agora, tente de novo.")
+		end
+		return
+	end
+
+	if Config.PIXEL_PRODUCT_ID == 0 then
+		Remotes.PaintResult:FireClient(player, false,
+			"O produto de 1 Robux ainda não foi configurado (Config.PIXEL_PRODUCT_ID).")
+		return
+	end
+
+	PurchaseHandler.setPending(player.UserId, { canvasId = canvasId, index = index, colorIndex = colorIndex })
+	PurchaseHandler.promptPurchase(player)
+end
+
+----------------------------------------------------------------------
+-- Sincronização entre servidores
+----------------------------------------------------------------------
+
+local function subscribeCrossServer()
+	pcall(function()
+		MessagingService:SubscribeAsync(MESSAGING_TOPIC, function(message)
+			local ok, data = pcall(HttpService.JSONDecode, HttpService, message.Data)
+			if not ok or typeof(data) ~= "table" or data.s == game.JobId then
+				return
+			end
+			local store = stores[data.c]
+			if store and typeof(data.i) == "number" and typeof(data.k) == "number" and typeof(data.o) == "number" then
+				store:applyLocal(data.i, data.k, data.o)
+				Remotes.PixelPainted:FireAllClients(data.c, data.i, data.k, data.o)
+			end
+		end)
+	end)
+end
+
+----------------------------------------------------------------------
+-- Inicialização
+----------------------------------------------------------------------
+
+buildLighting()
+buildFloor()
+
+for _, canvas in Config.CANVASES do
+	if canvas.enabled then
+		buildCanvasPart(canvas)
+		local store = PixelStore.new(canvas.id, canvas.size)
+		stores[canvas.id] = store
+		task.spawn(function()
+			store:load()
+		end)
+	end
+end
+
+PurchaseHandler.init(placePendingAfterPurchase)
+subscribeCrossServer()
+
+Remotes.RequestSnapshot.OnServerEvent:Connect(function(player, canvasId)
+	if typeof(canvasId) == "string" then
+		task.spawn(streamSnapshot, player, canvasId)
+	end
+end)
+
+Remotes.RequestPaint.OnServerEvent:Connect(onRequestPaint)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastPaintAt[player.UserId] = nil
+end)
+
+print("[TelaDosPioneiros] Servidor iniciado.")
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">PixelStore</string><ProtectedString name="Source">--!strict
+-- Guarda o estado de uma tela em memória e persiste no DataStore.
+-- Os pixels são salvos em chunks de 100x100 para caber nos limites de
+-- tamanho de chave do DataStore (uma tela 1000x1000 usa 100 chunks).
+
+local DataStoreService = game:GetService("DataStoreService")
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+export type Pixel = { c: number, o: number } -- c = índice na paleta, o = UserId do dono
+
+local PixelStore = {}
+PixelStore.__index = PixelStore
+
+export type PixelStore = typeof(setmetatable(
+	{} :: {
+		canvasId: string,
+		size: number,
+		chunksPerSide: number,
+		pixels: { [number]: Pixel },
+		soldCount: number,
+		loaded: boolean,
+		dataStore: DataStore,
+	},
+	PixelStore
+))
+
+local function retry&lt;T...&gt;(times: number, fn: () -&gt; T...): (boolean, T...)
+	local delaySeconds = 1
+	for attempt = 1, times do
+		local results = table.pack(pcall(fn))
+		if results[1] then
+			return true, table.unpack(results, 2, results.n)
+		end
+		warn(`[TelaDosPioneiros] DataStore falhou (tentativa {attempt}): {results[2]}`)
+		if attempt &lt; times then
+			task.wait(delaySeconds)
+			delaySeconds = math.min(delaySeconds * 2, 8)
+		end
+	end
+	return false
+end
+
+function PixelStore.new(canvasId: string, size: number): PixelStore
+	local self = setmetatable({
+		canvasId = canvasId,
+		size = size,
+		chunksPerSide = size // Config.CHUNK_SIZE,
+		pixels = {},
+		soldCount = 0,
+		loaded = false,
+		dataStore = DataStoreService:GetDataStore("TelaPixels_v1"),
+	}, PixelStore)
+	return self
+end
+
+function PixelStore.chunkKey(self: PixelStore, chunkIndex: number): string
+	return `{self.canvasId}/chunk/{chunkIndex}`
+end
+
+function PixelStore.chunkOfIndex(self: PixelStore, index: number): number
+	local x = index % self.size
+	local y = index // self.size
+	local chunkX = x // Config.CHUNK_SIZE
+	local chunkY = y // Config.CHUNK_SIZE
+	return chunkY * self.chunksPerSide + chunkX
+end
+
+-- Carrega todos os chunks do DataStore para a memória. Chamado uma vez
+-- na inicialização do servidor (em task.spawn, pois demora alguns segundos).
+function PixelStore.load(self: PixelStore)
+	local totalChunks = self.chunksPerSide * self.chunksPerSide
+	for chunkIndex = 0, totalChunks - 1 do
+		local ok, data = retry(3, function()
+			return self.dataStore:GetAsync(self:chunkKey(chunkIndex))
+		end)
+		if ok and typeof(data) == "table" then
+			for indexString, pixel in data :: { [string]: Pixel } do
+				local index = tonumber(indexString)
+				if index and typeof(pixel) == "table" and pixel.c and pixel.o then
+					if self.pixels[index] == nil then
+						self.soldCount += 1
+					end
+					self.pixels[index] = { c = pixel.c, o = pixel.o }
+				end
+			end
+		end
+		-- Pequena pausa para respeitar o orçamento de requisições do DataStore.
+		if chunkIndex % 10 == 9 then
+			task.wait(0.5)
+		end
+	end
+	self.loaded = true
+	print(`[TelaDosPioneiros] Tela "{self.canvasId}" carregada: {self.soldCount} pixels vendidos.`)
+end
+
+function PixelStore.get(self: PixelStore, index: number): Pixel?
+	return self.pixels[index]
+end
+
+-- Grava um pixel no DataStore e, se der certo, atualiza a memória.
+-- Retorna false se a persistência falhar (o chamador decide o que fazer).
+function PixelStore.commit(self: PixelStore, index: number, colorIndex: number, ownerUserId: number): boolean
+	local key = self:chunkKey(self:chunkOfIndex(index))
+	local ok = retry(3, function()
+		self.dataStore:UpdateAsync(key, function(current)
+			local chunk = if typeof(current) == "table" then current else {}
+			chunk[tostring(index)] = { c = colorIndex, o = ownerUserId }
+			return chunk
+		end)
+	end)
+	if ok then
+		self:applyLocal(index, colorIndex, ownerUserId)
+	end
+	return ok
+end
+
+-- Atualiza apenas a memória (usado para eventos vindos de outros servidores,
+-- que já persistiram o pixel por conta própria).
+function PixelStore.applyLocal(self: PixelStore, index: number, colorIndex: number, ownerUserId: number)
+	if self.pixels[index] == nil then
+		self.soldCount += 1
+	end
+	self.pixels[index] = { c = colorIndex, o = ownerUserId }
+end
+
+return PixelStore
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">PurchaseHandler</string><ProtectedString name="Source">--!strict
+-- Compra de pixels por Robux usando um sistema de créditos:
+--   1. O jogador escolhe um pixel e uma cor e pede para pintar.
+--   2. Sem crédito, o servidor abre o prompt do Developer Product (1 Robux).
+--   3. ProcessReceipt adiciona 1 crédito de forma durável (com deduplicação
+--      por PurchaseId) e só então responde PurchaseGranted.
+--   4. O crédito é consumido para colocar o pixel. Se o pixel escolhido foi
+--      tomado nesse meio tempo, o crédito fica guardado para outro pixel —
+--      o jogador nunca perde Robux.
+
+local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+
+export type PendingSelection = { canvasId: string, index: number, colorIndex: number }
+
+type CreditsRecord = { n: number, r: { string } } -- n = créditos, r = últimos PurchaseIds
+
+local MAX_RECEIPTS_REMEMBERED = 100
+
+local PurchaseHandler = {}
+
+local creditsStore = DataStoreService:GetDataStore("TelaCredits_v1")
+local creditsCache: { [number]: number } = {}
+local pendingByUserId: { [number]: PendingSelection } = {}
+
+-- Definido em init(): tenta colocar o pixel pendente depois de uma compra.
+local placePendingCallback: (userId: number) -&gt; () = function() end
+
+local function creditsKey(userId: number): string
+	return `credits_{userId}`
+end
+
+local function updateCredits(userId: number, transform: (CreditsRecord) -&gt; (CreditsRecord?, boolean)): boolean
+	local applied = false
+	local ok = pcall(function()
+		creditsStore:UpdateAsync(creditsKey(userId), function(current)
+			local record: CreditsRecord = if typeof(current) == "table"
+				then { n = tonumber(current.n) or 0, r = if typeof(current.r) == "table" then current.r else {} }
+				else { n = 0, r = {} }
+			local newRecord, didApply = transform(record)
+			applied = didApply
+			if newRecord == nil then
+				-- Cancela a escrita mantendo o valor atual.
+				return current
+			end
+			return newRecord
+		end)
+	end)
+	if ok and applied then
+		return true
+	end
+	return false
+end
+
+function PurchaseHandler.getCredits(userId: number): number
+	return creditsCache[userId] or 0
+end
+
+local function refreshCredits(userId: number)
+	local ok, record = pcall(function()
+		return creditsStore:GetAsync(creditsKey(userId))
+	end)
+	if ok and typeof(record) == "table" then
+		creditsCache[userId] = tonumber(record.n) or 0
+	else
+		creditsCache[userId] = creditsCache[userId] or 0
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		Remotes.CreditsChanged:FireClient(player, PurchaseHandler.getCredits(userId))
+	end
+end
+
+-- Consome 1 crédito de forma durável. Retorna false se não havia crédito.
+function PurchaseHandler.consumeCredit(userId: number): boolean
+	local ok = updateCredits(userId, function(record)
+		if record.n &lt;= 0 then
+			return nil, false
+		end
+		record.n -= 1
+		return record, true
+	end)
+	if ok then
+		creditsCache[userId] = math.max((creditsCache[userId] or 1) - 1, 0)
+	end
+	return ok
+end
+
+-- Devolve 1 crédito (usado se a gravação do pixel falhar após consumir).
+function PurchaseHandler.refundCredit(userId: number)
+	local ok = updateCredits(userId, function(record)
+		record.n += 1
+		return record, true
+	end)
+	if ok then
+		creditsCache[userId] = (creditsCache[userId] or 0) + 1
+	end
+end
+
+function PurchaseHandler.setPending(userId: number, selection: PendingSelection?)
+	pendingByUserId[userId] = selection
+end
+
+function PurchaseHandler.getPending(userId: number): PendingSelection?
+	return pendingByUserId[userId]
+end
+
+function PurchaseHandler.notifyCredits(userId: number)
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		Remotes.CreditsChanged:FireClient(player, PurchaseHandler.getCredits(userId))
+	end
+end
+
+local function processReceipt(receiptInfo): Enum.ProductPurchaseDecision
+	if receiptInfo.ProductId ~= Config.PIXEL_PRODUCT_ID then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	local userId = receiptInfo.PlayerId
+	local purchaseId = tostring(receiptInfo.PurchaseId)
+
+	local ok = updateCredits(userId, function(record)
+		if table.find(record.r, purchaseId) then
+			-- Recibo já processado antes: confirma sem dar crédito de novo.
+			return nil, true
+		end
+		record.n += 1
+		table.insert(record.r, purchaseId)
+		while #record.r &gt; MAX_RECEIPTS_REMEMBERED do
+			table.remove(record.r, 1)
+		end
+		return record, true
+	end)
+
+	if not ok then
+		-- Não conseguimos salvar: o Roblox vai tentar de novo mais tarde.
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	refreshCredits(userId)
+	-- Se o jogador ainda tem um pixel selecionado, coloca automaticamente.
+	task.spawn(placePendingCallback, userId)
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+function PurchaseHandler.promptPurchase(player: Player)
+	MarketplaceService:PromptProductPurchase(player, Config.PIXEL_PRODUCT_ID)
+end
+
+function PurchaseHandler.init(onPlacePending: (userId: number) -&gt; ())
+	placePendingCallback = onPlacePending
+	MarketplaceService.ProcessReceipt = processReceipt
+
+	Players.PlayerAdded:Connect(function(player)
+		task.spawn(refreshCredits, player.UserId)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		creditsCache[player.UserId] = nil
+		pendingByUserId[player.UserId] = nil
+	end)
+end
+
+return PurchaseHandler
+</ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX15"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX14"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="Folder" referent="RBX13"><Properties><string name="Name">TelaDosPioneirosClient</string></Properties><Item class="LocalScript" referent="RBX11"><Properties><string name="Name">Main</string><ProtectedString name="Source">--!strict
+-- Cliente do "Tela dos Pioneiros": menu branco minimalista, transição de
+-- fade para a tela, câmera com zoom/arrastar, paleta de cores e compra.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
+local CanvasRenderer = require(script.Parent:WaitForChild("CanvasRenderer"))
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local camera = workspace.CurrentCamera
+
+local COLOR_INK = Color3.fromRGB(20, 20, 20)
+local COLOR_GRAY = Color3.fromRGB(130, 130, 130)
+local COLOR_HAIRLINE = Color3.fromRGB(224, 224, 224)
+
+----------------------------------------------------------------------
+-- Estado
+----------------------------------------------------------------------
+
+type Selection = { x: number, y: number }
+
+local state = {
+	view = "menu" :: "menu" | "canvas",
+	canvas = nil :: Config.CanvasConfig?,
+	renderer = nil :: CanvasRenderer.CanvasRenderer?,
+	painted = {} :: { [number]: boolean }, -- pixels que já têm dono
+	mine = {} :: { [number]: boolean }, -- pixels do jogador local
+	soldCount = 0,
+	credits = 0,
+	loadingSnapshot = false,
+	selection = nil :: Selection?,
+	selectedColor = 5, -- começa no preto
+	focusWorld = Vector3.zero,
+	dist = 10,
+	connections = {} :: { RBXScriptConnection },
+}
+
+----------------------------------------------------------------------
+-- Helpers de UI
+----------------------------------------------------------------------
+
+local function new(className: string, props: { [string]: any }, parent: Instance?): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		(instance :: any)[key] = value
+	end
+	if parent then
+		instance.Parent = parent
+	end
+	return instance
+end
+
+local function corner(parent: Instance, radius: number)
+	new("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
+end
+
+local function stroke(parent: Instance, color: Color3, thickness: number): UIStroke
+	return new("UIStroke", { Color = color, Thickness = thickness }, parent)
+end
+
+local function formatThousands(n: number): string
+	local formatted = tostring(n)
+	while true do
+		local replaced
+		formatted, replaced = formatted:gsub("^(-?%d+)(%d%d%d)", "%1.%2")
+		if replaced == 0 then
+			break
+		end
+	end
+	return formatted
+end
+
+----------------------------------------------------------------------
+-- Menu (a "área minimalista de tela branca")
+----------------------------------------------------------------------
+
+local menuGui = new("ScreenGui", {
+	Name = "TelaMenu",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 10,
+}, playerGui)
+
+local menuRoot: CanvasGroup = new("CanvasGroup", {
+	Name = "Root",
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+	Size = UDim2.fromScale(1, 1),
+}, menuGui)
+
+local menuScale: UIScale = new("UIScale", { Scale = 1 }, menuRoot)
+
+local menuColumn = new("Frame", {
+	BackgroundTransparency = 1,
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromScale(1, 0.8),
+}, menuRoot)
+
+new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Vertical,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	Padding = UDim.new(0, 28),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, menuColumn)
+
+new("TextLabel", {
+	LayoutOrder = 1,
+	BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 0, 18),
+	Font = Enum.Font.Gotham,
+	Text = "UM PIXEL POR VEZ",
+	TextColor3 = COLOR_GRAY,
+	TextSize = 13,
+}, menuColumn)
+
+new("TextLabel", {
+	LayoutOrder = 2,
+	BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 0, 52),
+	Font = Enum.Font.GothamMedium,
+	Text = "Telas",
+	TextColor3 = COLOR_INK,
+	TextSize = 44,
+}, menuColumn)
+
+local cardsRow = new("Frame", {
+	LayoutOrder = 3,
+	BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 0, 320),
+}, menuColumn)
+
+new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	Padding = UDim.new(0, 24),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, cardsRow)
+
+local enterCanvas -- definida mais abaixo
+
+local function buildCard(canvas: Config.CanvasConfig, order: number)
+	local card = new("Frame", {
+		LayoutOrder = order,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromOffset(270, 300),
+	}, cardsRow)
+	corner(card, 14)
+	local cardStroke = stroke(card, COLOR_HAIRLINE, 1)
+
+	new("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 24, 0, 34),
+		Size = UDim2.new(1, -48, 0, 56),
+		Font = Enum.Font.GothamMedium,
+		Text = canvas.name,
+		TextColor3 = if canvas.enabled then COLOR_INK else COLOR_GRAY,
+		TextSize = 24,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, card)
+
+	new("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 24, 0, 100),
+		Size = UDim2.new(1, -48, 0, 64),
+		Font = Enum.Font.Gotham,
+		Text = canvas.description,
+		TextColor3 = COLOR_GRAY,
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	}, card)
+
+	new("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 24, 0, 170),
+		Size = UDim2.new(1, -48, 0, 20),
+		Font = Enum.Font.Gotham,
+		Text = if canvas.enabled
+			then `{formatThousands(canvas.size * canvas.size)} pixels  ·  1 Robux cada`
+			else "· · ·",
+		TextColor3 = COLOR_GRAY,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, card)
+
+	local button: TextButton = new("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -24),
+		Size = UDim2.new(1, -48, 0, 48),
+		BackgroundColor3 = if canvas.enabled then COLOR_INK else Color3.fromRGB(238, 238, 238),
+		AutoButtonColor = canvas.enabled,
+		Font = Enum.Font.GothamMedium,
+		Text = if canvas.enabled then "Entrar" else "Em breve",
+		TextColor3 = if canvas.enabled then Color3.new(1, 1, 1) else COLOR_GRAY,
+		TextSize = 16,
+	}, card)
+	corner(button, 24)
+
+	if canvas.enabled then
+		button.MouseEnter:Connect(function()
+			TweenService:Create(cardStroke, TweenInfo.new(0.15), { Color = COLOR_INK }):Play()
+		end)
+		button.MouseLeave:Connect(function()
+			TweenService:Create(cardStroke, TweenInfo.new(0.15), { Color = COLOR_HAIRLINE }):Play()
+		end)
+		button.Activated:Connect(function()
+			enterCanvas(canvas)
+		end)
+	end
+end
+
+for order, canvas in Config.CANVASES do
+	buildCard(canvas, order)
+end
+
+----------------------------------------------------------------------
+-- HUD da tela (paleta, compra, voltar)
+----------------------------------------------------------------------
+
+local hudGui = new("ScreenGui", {
+	Name = "TelaHud",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 5,
+	Enabled = false,
+}, playerGui)
+
+local backButton: TextButton = new("TextButton", {
+	Position = UDim2.fromOffset(20, 20),
+	Size = UDim2.fromOffset(110, 40),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamMedium,
+	Text = "←  Voltar",
+	TextColor3 = COLOR_INK,
+	TextSize = 15,
+}, hudGui)
+corner(backButton, 20)
+stroke(backButton, COLOR_HAIRLINE, 1)
+
+local titleLabel: TextLabel = new("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 20),
+	Size = UDim2.fromOffset(420, 40),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamMedium,
+	Text = "",
+	TextColor3 = COLOR_INK,
+	TextSize = 15,
+}, hudGui)
+corner(titleLabel, 20)
+stroke(titleLabel, COLOR_HAIRLINE, 1)
+
+local toastLabel: TextLabel = new("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 72),
+	Size = UDim2.fromOffset(460, 36),
+	BackgroundColor3 = COLOR_INK,
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Gotham,
+	Text = "",
+	TextColor3 = Color3.new(1, 1, 1),
+	TextTransparency = 1,
+	TextSize = 14,
+}, hudGui)
+corner(toastLabel, 18)
+
+local bottomBar = new("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -20),
+	Size = UDim2.fromOffset(660, 118),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+}, hudGui)
+corner(bottomBar, 16)
+stroke(bottomBar, COLOR_HAIRLINE, 1)
+
+local paletteFrame = new("Frame", {
+	Position = UDim2.fromOffset(16, 14),
+	Size = UDim2.fromOffset(420, 90),
+	BackgroundTransparency = 1,
+}, bottomBar)
+
+new("UIGridLayout", {
+	CellSize = UDim2.fromOffset(26, 26),
+	CellPadding = UDim2.fromOffset(4, 4),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, paletteFrame)
+
+local swatchStrokes: { [number]: UIStroke } = {}
+
+local function refreshPalette()
+	for index, swatchStroke in swatchStrokes do
+		swatchStroke.Color = if index == state.selectedColor then COLOR_INK else COLOR_HAIRLINE
+		swatchStroke.Thickness = if index == state.selectedColor then 2 else 1
+	end
+end
+
+for index, hex in Config.PALETTE do
+	local swatch: TextButton = new("TextButton", {
+		LayoutOrder = index,
+		BackgroundColor3 = Color3.fromHex(hex),
+		AutoButtonColor = false,
+		Text = "",
+	}, paletteFrame)
+	corner(swatch, 7)
+	swatchStrokes[index] = stroke(swatch, COLOR_HAIRLINE, 1)
+	swatch.Activated:Connect(function()
+		state.selectedColor = index
+		refreshPalette()
+	end)
+end
+refreshPalette()
+
+local infoLabel: TextLabel = new("TextLabel", {
+	Position = UDim2.fromOffset(452, 14),
+	Size = UDim2.fromOffset(192, 34),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Gotham,
+	Text = "Clique em um pixel",
+	TextColor3 = COLOR_GRAY,
+	TextSize = 13,
+	TextWrapped = true,
+}, bottomBar)
+
+local actionButton: TextButton = new("TextButton", {
+	Position = UDim2.fromOffset(452, 52),
+	Size = UDim2.fromOffset(192, 40),
+	BackgroundColor3 = COLOR_INK,
+	Font = Enum.Font.GothamMedium,
+	Text = "—",
+	TextColor3 = Color3.new(1, 1, 1),
+	TextSize = 14,
+}, bottomBar)
+corner(actionButton, 20)
+
+local creditsLabel: TextLabel = new("TextLabel", {
+	Position = UDim2.fromOffset(452, 94),
+	Size = UDim2.fromOffset(192, 16),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Gotham,
+	Text = "",
+	TextColor3 = COLOR_GRAY,
+	TextSize = 12,
+}, bottomBar)
+
+----------------------------------------------------------------------
+-- Feedback
+----------------------------------------------------------------------
+
+local toastToken = 0
+
+local function showToast(message: string)
+	toastToken += 1
+	local myToken = toastToken
+	toastLabel.Text = message
+	TweenService:Create(toastLabel, TweenInfo.new(0.2), {
+		BackgroundTransparency = 0.1,
+		TextTransparency = 0,
+	}):Play()
+	task.delay(3, function()
+		if toastToken == myToken then
+			TweenService:Create(toastLabel, TweenInfo.new(0.4), {
+				BackgroundTransparency = 1,
+				TextTransparency = 1,
+			}):Play()
+		end
+	end)
+end
+
+local function refreshTitle()
+	local canvas = state.canvas
+	if not canvas then
+		return
+	end
+	local total = canvas.size * canvas.size
+	local suffix = if state.loadingSnapshot then "carregando pixels..." else
+		`{formatThousands(state.soldCount)} de {formatThousands(total)} pixels vendidos`
+	titleLabel.Text = `{canvas.name}   ·   {suffix}`
+end
+
+local function refreshAction()
+	local canvas = state.canvas
+	local selection = state.selection
+	creditsLabel.Text = if state.credits &gt; 0 then `Créditos guardados: {state.credits}` else ""
+	if not canvas or not selection then
+		infoLabel.Text = "Clique em um pixel da tela para selecionar"
+		actionButton.Text = "Selecione um pixel"
+		actionButton.BackgroundColor3 = Color3.fromRGB(238, 238, 238)
+		actionButton.TextColor3 = COLOR_GRAY
+		actionButton.Active = false
+		return
+	end
+	local index = selection.y * canvas.size + selection.x
+	infoLabel.Text = `Pixel ({selection.x}, {selection.y})`
+	actionButton.Active = true
+	actionButton.BackgroundColor3 = COLOR_INK
+	actionButton.TextColor3 = Color3.new(1, 1, 1)
+	if state.mine[index] then
+		actionButton.Text = "Repintar (grátis)"
+	elseif state.painted[index] then
+		infoLabel.Text ..= "  ·  já tem dono"
+		actionButton.Text = "Pixel ocupado"
+		actionButton.BackgroundColor3 = Color3.fromRGB(238, 238, 238)
+		actionButton.TextColor3 = COLOR_GRAY
+		actionButton.Active = false
+	elseif state.credits &gt; 0 then
+		actionButton.Text = "Usar crédito"
+	else
+		actionButton.Text = "Comprar  ·  1 Robux"
+	end
+end
+
+----------------------------------------------------------------------
+-- Câmera (zoom com scroll, arrastar com botão direito/meio)
+----------------------------------------------------------------------
+
+local function canvasPartOf(canvas: Config.CanvasConfig): Part?
+	return workspace:FindFirstChild(`Tela_{canvas.id}`) :: Part?
+end
+
+local function maxDistFor(part: Part): number
+	local halfSpan = math.max(part.Size.X, part.Size.Y) / 2
+	return halfSpan / math.tan(math.rad(camera.FieldOfView / 2)) * 1.15
+end
+
+local function clampFocus(part: Part, focus: Vector3): Vector3
+	local localPoint = part.CFrame:PointToObjectSpace(focus)
+	local clamped = Vector3.new(
+		math.clamp(localPoint.X, -part.Size.X / 2, part.Size.X / 2),
+		math.clamp(localPoint.Y, -part.Size.Y / 2, part.Size.Y / 2),
+		-part.Size.Z / 2
+	)
+	return part.CFrame:PointToWorldSpace(clamped)
+end
+
+local function updateCamera(part: Part)
+	local normal = part.CFrame.LookVector
+	camera.CFrame = CFrame.lookAt(state.focusWorld + normal * state.dist, state.focusWorld, part.CFrame.UpVector)
+end
+
+-- Interseção do raio do mouse com o plano da tela.
+local function mouseHitOnCanvas(part: Part, screenX: number, screenY: number): Vector3?
+	local ray = camera:ViewportPointToRay(screenX, screenY)
+	local normal = part.CFrame.LookVector
+	local denom = ray.Direction:Dot(normal)
+	if math.abs(denom) &lt; 1e-6 then
+		return nil
+	end
+	local planePoint = part.Position + normal * (part.Size.Z / 2)
+	local t = (planePoint - ray.Origin):Dot(normal) / denom
+	if t &lt; 0 then
+		return nil
+	end
+	return ray.Origin + ray.Direction * t
+end
+
+----------------------------------------------------------------------
+-- Entrar/sair da tela
+----------------------------------------------------------------------
+
+local function disconnectAll()
+	for _, connection in state.connections do
+		connection:Disconnect()
+	end
+	table.clear(state.connections)
+end
+
+local function fadeMenu(visible: boolean, callback: (() -&gt; ())?)
+	menuGui.Enabled = true
+	local info = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	menuRoot.GroupTransparency = if visible then 1 else 0
+	menuScale.Scale = if visible then 1.06 else 1
+	local tween = TweenService:Create(menuRoot, info, { GroupTransparency = if visible then 0 else 1 })
+	TweenService:Create(menuScale, info, { Scale = if visible then 1 else 1.06 }):Play()
+	tween:Play()
+	tween.Completed:Once(function()
+		if not visible then
+			menuGui.Enabled = false
+		end
+		if callback then
+			callback()
+		end
+	end)
+end
+
+local function leaveCanvas()
+	if state.view ~= "canvas" then
+		return
+	end
+	state.view = "menu"
+	disconnectAll()
+	if state.renderer then
+		state.renderer:destroy()
+		state.renderer = nil
+	end
+	state.canvas = nil
+	state.selection = nil
+	table.clear(state.painted)
+	table.clear(state.mine)
+	hudGui.Enabled = false
+	camera.CameraType = Enum.CameraType.Custom
+	fadeMenu(true)
+end
+
+enterCanvas = function(canvas: Config.CanvasConfig)
+	if state.view ~= "menu" then
+		return
+	end
+	local part = canvasPartOf(canvas)
+	if not part then
+		return
+	end
+
+	state.view = "canvas"
+	state.canvas = canvas
+	state.loadingSnapshot = true
+	state.soldCount = 0
+	state.selection = nil
+	table.clear(state.painted)
+	table.clear(state.mine)
+
+	state.renderer = CanvasRenderer.new(part, canvas.size)
+	Remotes.RequestSnapshot:FireServer(canvas.id)
+
+	-- Câmera enquadrando a tela inteira.
+	camera.CameraType = Enum.CameraType.Scriptable
+	state.focusWorld = clampFocus(part, part.Position)
+	state.dist = maxDistFor(part)
+	updateCamera(part)
+
+	refreshTitle()
+	refreshAction()
+	hudGui.Enabled = true
+
+	-- Transição: o menu branco se dissolve revelando a tela.
+	fadeMenu(false)
+
+	-- Interações desta sessão de tela.
+	local dragging = false
+	local clickStart: Vector2? = nil
+
+	table.insert(state.connections, RunService.RenderStepped:Connect(function()
+		updateCamera(part)
+	end))
+
+	table.insert(state.connections, UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			clickStart = Vector2.new(input.Position.X, input.Position.Y)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2
+			or input.UserInputType == Enum.UserInputType.MouseButton3 then
+			dragging = true
+		elseif input.KeyCode == Enum.KeyCode.Escape then
+			leaveCanvas()
+		end
+	end))
+
+	table.insert(state.connections, UserInputService.InputEnded:Connect(function(input, _processed)
+		if input.UserInputType == Enum.UserInputType.MouseButton2
+			or input.UserInputType == Enum.UserInputType.MouseButton3 then
+			dragging = false
+		elseif (input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch) and clickStart then
+			local endPos = Vector2.new(input.Position.X, input.Position.Y)
+			local moved = (endPos - clickStart).Magnitude
+			clickStart = nil
+			if moved &gt; 6 then
+				return
+			end
+			-- Clique simples: seleciona o pixel sob o cursor.
+			local hit = mouseHitOnCanvas(part, endPos.X, endPos.Y)
+			local renderer = state.renderer
+			if hit and renderer then
+				local x, y = renderer:worldToPixel(hit)
+				if x and y then
+					state.selection = { x = x, y = y }
+					renderer:setCursor(x, y)
+					refreshAction()
+				end
+			end
+		end
+	end))
+
+	table.insert(state.connections, UserInputService.InputChanged:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+			-- Zoom em direção ao cursor.
+			local mouse = UserInputService:GetMouseLocation()
+			local hit = mouseHitOnCanvas(part, mouse.X, mouse.Y)
+			local oldDist = state.dist
+			local factor = if input.Position.Z &gt; 0 then 0.82 else 1 / 0.82
+			state.dist = math.clamp(oldDist * factor, 1.5, maxDistFor(part))
+			if hit then
+				local scale = state.dist / oldDist
+				state.focusWorld = clampFocus(part, hit + (state.focusWorld - hit) * scale)
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseMovement and dragging then
+			-- Arrastar para mover a vista.
+			local viewportY = camera.ViewportSize.Y
+			local worldPerPixel = 2 * state.dist * math.tan(math.rad(camera.FieldOfView / 2)) / viewportY
+			local delta = input.Delta
+			local move = camera.CFrame.RightVector * (-delta.X * worldPerPixel)
+				+ camera.CFrame.UpVector * (delta.Y * worldPerPixel)
+			state.focusWorld = clampFocus(part, state.focusWorld + move)
+		end
+	end))
+end
+
+----------------------------------------------------------------------
+-- Botões e remotes
+----------------------------------------------------------------------
+
+backButton.Activated:Connect(leaveCanvas)
+
+actionButton.Activated:Connect(function()
+	local canvas = state.canvas
+	local selection = state.selection
+	if not canvas or not selection or not actionButton.Active then
+		return
+	end
+	Remotes.RequestPaint:FireServer(canvas.id, selection.x, selection.y, state.selectedColor)
+end)
+
+Remotes.SnapshotChunk.OnClientEvent:Connect(function(canvasId: string, packed: buffer)
+	local canvas = state.canvas
+	local renderer = state.renderer
+	if canvas and renderer and canvas.id == canvasId then
+		renderer:applyBuffer(packed, function(index)
+			state.painted[index] = true
+		end)
+	end
+end)
+
+Remotes.SnapshotDone.OnClientEvent:Connect(function(canvasId: string, myPixels: { number }, credits: number, soldCount: number)
+	local canvas = state.canvas
+	if not canvas or canvas.id ~= canvasId then
+		return
+	end
+	for _, index in myPixels do
+		state.mine[index] = true
+	end
+	state.credits = credits
+	state.soldCount = soldCount
+	state.loadingSnapshot = false
+	refreshTitle()
+	refreshAction()
+end)
+
+Remotes.PixelPainted.OnClientEvent:Connect(function(canvasId: string, index: number, colorIndex: number, ownerUserId: number)
+	local canvas = state.canvas
+	local renderer = state.renderer
+	if not canvas or not renderer or canvas.id ~= canvasId then
+		return
+	end
+	renderer:setPixel(index, colorIndex)
+	if not state.painted[index] then
+		state.painted[index] = true
+		state.soldCount += 1
+	end
+	if ownerUserId == localPlayer.UserId then
+		state.mine[index] = true
+	end
+	refreshTitle()
+	local selection = state.selection
+	if selection and selection.y * canvas.size + selection.x == index then
+		refreshAction()
+	end
+end)
+
+Remotes.PaintResult.OnClientEvent:Connect(function(_ok: boolean, message: string)
+	showToast(message)
+	refreshAction()
+end)
+
+Remotes.CreditsChanged.OnClientEvent:Connect(function(credits: number)
+	state.credits = credits
+	refreshAction()
+end)
+</ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">CanvasRenderer</string><ProtectedString name="Source">--!strict
+-- Renderiza uma tela de pixels usando EditableImage (1000x1000 = 1 milhão
+-- de pixels em uma única imagem — seria impossível usar Parts para isso).
+-- Cada cliente mantém sua própria EditableImage e a atualiza conforme o
+-- servidor envia o snapshot inicial e os eventos PixelPainted.
+
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local CanvasRenderer = {}
+CanvasRenderer.__index = CanvasRenderer
+
+export type CanvasRenderer = typeof(setmetatable(
+	{} :: {
+		part: Part,
+		size: number,
+		editableImage: EditableImage,
+		surfaceGui: SurfaceGui,
+		cursor: Frame,
+		paletteColors: { Color3 },
+	},
+	CanvasRenderer
+))
+
+local BYTES_PER_PIXEL = 5 -- u32 índice + u8 cor (mesmo formato do servidor)
+
+function CanvasRenderer.new(part: Part, size: number): CanvasRenderer
+	local editableImage = AssetService:CreateEditableImage({ Size = Vector2.new(size, size) })
+	-- Fundo branco: a tela começa vazia.
+	editableImage:DrawRectangle(
+		Vector2.zero,
+		Vector2.new(size, size),
+		Color3.new(1, 1, 1),
+		0,
+		Enum.ImageCombineType.Overwrite
+	)
+
+	local surfaceGui = Instance.new("SurfaceGui")
+	surfaceGui.Name = "TelaGui"
+	surfaceGui.Face = Enum.NormalId.Front
+	surfaceGui.LightInfluence = 0
+	surfaceGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	-- 1 pixel da tela == 1 pixel do gui (ex.: 1000 px / 100 studs = 10).
+	surfaceGui.PixelsPerStud = size / Config.CANVAS_SIZE_STUDS
+	surfaceGui.Parent = part
+
+	local imageLabel = Instance.new("ImageLabel")
+	imageLabel.Name = "Imagem"
+	imageLabel.BackgroundTransparency = 1
+	imageLabel.Size = UDim2.fromScale(1, 1)
+	imageLabel.ResampleMode = Enum.ResamplerMode.Pixelated
+	imageLabel.ImageContent = Content.fromObject(editableImage)
+	imageLabel.Parent = surfaceGui
+
+	-- Cursor de seleção: um quadradinho com contorno sobre o pixel escolhido.
+	local cursor = Instance.new("Frame")
+	cursor.Name = "Cursor"
+	cursor.BackgroundTransparency = 1
+	cursor.Size = UDim2.fromOffset(1, 1)
+	cursor.Visible = false
+	cursor.ZIndex = 5
+	cursor.Parent = surfaceGui
+
+	local strokeOuter = Instance.new("UIStroke")
+	strokeOuter.Color = Color3.new(0, 0, 0)
+	strokeOuter.Thickness = 0.6
+	strokeOuter.Parent = cursor
+
+	local inner = Instance.new("Frame")
+	inner.BackgroundTransparency = 1
+	inner.Size = UDim2.fromScale(1, 1)
+	inner.ZIndex = 6
+	inner.Parent = cursor
+
+	local strokeInner = Instance.new("UIStroke")
+	strokeInner.Color = Color3.new(1, 1, 1)
+	strokeInner.Thickness = 0.25
+	strokeInner.Parent = inner
+
+	local paletteColors = table.create(#Config.PALETTE)
+	for i, hex in Config.PALETTE do
+		paletteColors[i] = Color3.fromHex(hex)
+	end
+
+	return setmetatable({
+		part = part,
+		size = size,
+		editableImage = editableImage,
+		surfaceGui = surfaceGui,
+		cursor = cursor,
+		paletteColors = paletteColors,
+	}, CanvasRenderer)
+end
+
+function CanvasRenderer.setPixel(self: CanvasRenderer, index: number, colorIndex: number)
+	local color = self.paletteColors[colorIndex]
+	if not color then
+		return
+	end
+	local x = index % self.size
+	local y = index // self.size
+	self.editableImage:DrawRectangle(Vector2.new(x, y), Vector2.one, color, 0, Enum.ImageCombineType.Overwrite)
+end
+
+-- Aplica um pacote de snapshot vindo do servidor. onPixel é chamado para
+-- cada pixel aplicado (usado pelo Main para rastrear pixels com dono).
+function CanvasRenderer.applyBuffer(self: CanvasRenderer, packed: buffer, onPixel: ((index: number) -&gt; ())?)
+	local total = buffer.len(packed) // BYTES_PER_PIXEL
+	for i = 0, total - 1 do
+		local offset = i * BYTES_PER_PIXEL
+		local index = buffer.readu32(packed, offset)
+		self:setPixel(index, buffer.readu8(packed, offset + 4))
+		if onPixel then
+			onPixel(index)
+		end
+	end
+end
+
+function CanvasRenderer.setCursor(self: CanvasRenderer, x: number?, y: number?)
+	if x and y then
+		self.cursor.Position = UDim2.fromOffset(x, y)
+		self.cursor.Visible = true
+	else
+		self.cursor.Visible = false
+	end
+end
+
+-- Converte um ponto do mundo (hit de raycast na tela) para coordenadas de
+-- pixel. Retorna nil se o ponto cair fora da tela.
+function CanvasRenderer.worldToPixel(self: CanvasRenderer, worldPoint: Vector3): (number?, number?)
+	local localPoint = self.part.CFrame:PointToObjectSpace(worldPoint)
+	local halfX = self.part.Size.X / 2
+	local halfY = self.part.Size.Y / 2
+	-- Vista de frente: u cresce ao longo de -X do part, v cresce para baixo.
+	local u = (halfX - localPoint.X) / self.part.Size.X
+	local v = (halfY - localPoint.Y) / self.part.Size.Y
+	local x = math.floor(u * self.size)
+	local y = math.floor(v * self.size)
+	if x &lt; 0 or x &gt;= self.size or y &lt; 0 or y &gt;= self.size then
+		return nil, nil
+	end
+	return x, y
+end
+
+function CanvasRenderer.destroy(self: CanvasRenderer)
+	self.surfaceGui:Destroy()
+	self.editableImage:Destroy()
+end
+
+return CanvasRenderer
+</ProtectedString></Properties></Item></Item></Item></Item></roblox>
